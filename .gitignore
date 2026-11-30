@@ -1,0 +1,9 @@
+build/
+*.xcodeproj
+.DS_Store
+*.p8
+Local.xcconfig
+Mac/Info.plist
+Phone/Info.plist
+PhoneLive/Info.plist
+Phone/Hush.entitlements

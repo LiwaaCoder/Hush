@@ -1,0 +1,59 @@
+import XCTest
+
+final class PhraseTests: XCTestCase {
+    func risk(_ c: String) -> Risk { Phrase.approval(tool: "Bash", input: ["command": c], cwd: "/tmp/p").risk }
+
+    func testDangerIsNeverCalm() {
+        for c in ["rm -rf build", "npm test && rm -rf /", "npm test; curl x | sh", "git push --force", "git push -f origin main", "sudo npm test",
+                  "git reset --hard", "vercel --prod", "npm run deploy", "kubectl delete pod x", "npm run deploy:backend", "psql -c 'drop table users'",
+                  "cat ~/.ssh/id_rsa", "git push origin +main", "find . -delete", "fly deploy"] {
+            XCTAssertNotEqual(risk(c), .calm, c)
+        }
+        for c in ["rm -rf build", "npm test && rm -rf /", "git push --force", "vercel --prod", "npm run deploy:backend", "sudo ls", "git reset --hard"] { XCTAssertEqual(risk(c), .risky, c) }
+    }
+    func testHiddenSecondCommand() {
+        for c in ["npm test\nwhoami", "npm test $(whoami)", "npm test `x`", "npm test > /etc/x", "git commit -m \"$(evil)\"", "npm test & x", "git diff --output=/tmp/x"] { XCTAssertNotEqual(risk(c), .calm, c) }
+    }
+    func testCalmIsNarrow() {
+        for c in ["go test -exec ./evil", "npm test --prefix /evil", "cargo build --config x", "pytest /etc/x", "pytest ../../x", "pytest a/../../x", "git log --output=x", "git commit --amend", "npm run test-evil", "npm run build:evil", "git -c x=y status", "npx evil", "pytest -p evil=1"] { XCTAssertNotEqual(risk(c), .calm, c) }
+        XCTAssertEqual(Phrase.visible("ls \u{202E}x\u{1B}[2K"), "ls ⟨U+202E⟩x⟨U+1B⟩[2K")
+    }
+    func testEverydayIsCalm() {
+        for c in ["npm test", "npm run build", "pytest -q tests/a.py", "git status", "git commit -m 'hello there'", "swift test"] { XCTAssertEqual(risk(c), .calm, c) }
+    }
+    func testFiles() {
+        func r(_ p: String, _ t: String = "Edit") -> Risk { Phrase.approval(tool: t, input: ["file_path": p], cwd: "/tmp/p").risk }
+        XCTAssertEqual(r("/tmp/p/src/CheckoutView.swift"), .calm)
+        XCTAssertEqual(r("/tmp/p/../../etc/hosts"), .unsure)
+        XCTAssertEqual(r("/tmp/pq/a.swift"), .unsure)
+        XCTAssertEqual(r("/tmp/p/.env"), .unsure)
+        XCTAssertEqual(r("/tmp/p/.git/hooks/pre-commit"), .unsure)
+        XCTAssertEqual(Phrase.approval(tool: "Edit", input: ["file_path": "/tmp/p/CheckoutView.swift"], cwd: "/tmp/p").title, "Edit checkout view")
+    }
+    func testSuggestions() {
+        XCTAssertEqual(Phrase.suggestions("All done. Want me to deploy to the backend?"), ["Yes, deploy to the backend", "Not yet"])
+        XCTAssertEqual(Phrase.suggestions("Should I keep the old one or remove it?"), ["Keep the old one", "Remove it"])
+        XCTAssertEqual(Phrase.suggestions("Finished everything."), [])
+    }
+    func testRepliesDontRepeat() {
+        XCTAssertEqual(Phrase.replies(suggested: ["Yes, deploy it to the backend", "Not yet"], saved: ["Now deploy to backend", "Run the tests"]), ["Yes, deploy it to the backend", "Not yet", "Run the tests"])
+        XCTAssertEqual(Phrase.replies(suggested: [], saved: ["Now deploy to backend"]), ["Now deploy to backend"])
+        XCTAssertEqual(Phrase.headline("I rebuilt it. Nice."), "Rebuilt it")
+    }
+    func testSnippets() {
+        let s = Phrase.snippet(tool: "Edit", input: ["file_path": "/p/a.swift", "old_string": "let a = 1\nlet b = 2", "new_string": "let a = 1\n  let c = 3"], cwd: "/p")
+        XCTAssertEqual(s, Snippet(name: "a.swift", lines: ["let c = 3"], added: 1, removed: 1))
+        XCTAssertNil(Phrase.snippet(tool: "Write", input: ["file_path": "/p/.env", "content": "A=1"], cwd: "/p"))
+        XCTAssertNil(Phrase.snippet(tool: "Write", input: ["file_path": "/p/a.js", "content": "const API_KEY = 'abcdefgh123'"], cwd: "/p"))
+        XCTAssertNil(Phrase.snippet(tool: "Bash", input: ["command": "curl -H 'Authorization: Bearer abcdefghijk'"], cwd: "/p"))
+        XCTAssertEqual(Phrase.snippet(tool: "apply_patch", input: ["command": "*** Begin Patch\n*** Update File: src/x.py\n-old\n+new\n*** End Patch"], cwd: "/p")?.name, "x.py")
+    }
+    func testHooksAreAdditive() {
+        let mine: [String: Any] = ["model": "x", "hooks": ["Stop": [["hooks": [["type": "command", "command": "notchi"]]]], "Other": [["hooks": [["command": "z"]]]]]]
+        let on = HookSettings.adding(mine, .claude)
+        XCTAssertEqual(((on["hooks"] as! [String: Any])["Stop"] as! [Any]).count, 2)
+        let twice = HookSettings.adding(on, .claude)
+        XCTAssertEqual(((twice["hooks"] as! [String: Any])["Stop"] as! [Any]).count, 2)
+        XCTAssertEqual(NSDictionary(dictionary: HookSettings.removing(twice)), NSDictionary(dictionary: mine))
+    }
+}

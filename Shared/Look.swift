@@ -1,0 +1,238 @@
+import SwiftUI
+
+extension AgentKind {
+    var tint: Color { self == .claude ? Color(red: 1, green: 0.69, blue: 0.50) : Color(red: 0.56, green: 0.80, blue: 1) }
+}
+
+enum Look {
+    static let ink = Color.white.opacity(0.94)
+    static let soft = Color.white.opacity(0.52)
+    static let faint = Color.white.opacity(0.10)
+    static let amber = Color(red: 1, green: 0.78, blue: 0.36)
+    static let sage = Color(red: 0.62, green: 0.88, blue: 0.70)
+    static func font(_ size: CGFloat, _ w: Font.Weight = .medium) -> Font { .system(size: size, weight: w, design: .rounded) }
+}
+
+private struct RestingKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// Screen asleep or Low Power Mode: hold still.
+    var hushResting: Bool { get { self[RestingKey.self] } set { self[RestingKey.self] = newValue } }
+}
+
+/// The little living light. Breathes while working, still when done, amber when it needs you.
+struct Orb: View {
+    var agent: AgentKind
+    var phase: Phase
+    var size: CGFloat = 10
+    var animated = true
+    @Environment(\.accessibilityReduceMotion) private var still
+    private var color: Color { phase == .asking ? Look.amber : phase == .done ? Look.sage : agent.tint }
+
+    var body: some View {
+        if animated && !still && phase != .done {
+            TimelineView(.animation(minimumInterval: 1 / 20)) { t in
+                let speed = phase == .asking ? 3.6 : 1.9
+                dot(0.5 + 0.5 * sin(t.date.timeIntervalSinceReferenceDate * speed))
+            }
+        } else { dot(0.7) }
+    }
+    private func dot(_ b: Double) -> some View {
+        Circle()
+            .fill(RadialGradient(colors: [.white.opacity(0.9), color, color.opacity(0.75)], center: .init(x: 0.38, y: 0.32), startRadius: 0, endRadius: size * 0.62))
+            .frame(width: size, height: size)
+            .scaleEffect(0.86 + 0.14 * b)
+            .shadow(color: color.opacity(0.35 + 0.45 * b), radius: size * (0.3 + 0.35 * b))
+            .accessibilityLabel("\(agent.name) \(phase.rawValue)")
+    }
+}
+
+/// The story so far, without words: a dot for looking, a longer bead for shaping, a ring for running.
+struct Beads: View {
+    var beads: [Bead]
+    var agent: AgentKind
+    var live: Bool
+    var max = 9
+    var unit: CGFloat = 4
+    var body: some View {
+        let shown = Array(beads.suffix(max).enumerated())
+        HStack(spacing: unit * 0.8) {
+            ForEach(shown, id: \.offset) { i, b in
+                let fade = live ? 0.25 + 0.75 * Double(i + 1) / Double(shown.count) : 0.7
+                Group {
+                    switch b {
+                    case .shape: Capsule().fill(agent.tint).frame(width: unit * 2.4, height: unit)
+                    case .run: Circle().strokeBorder(agent.tint, lineWidth: unit * 0.3).frame(width: unit * 1.15, height: unit * 1.15)
+                    case .ship: Circle().fill(Look.sage).frame(width: unit * 1.15, height: unit * 1.15)
+                    default: Circle().fill(agent.tint.opacity(0.7)).frame(width: unit, height: unit)
+                    }
+                }.opacity(fade)
+            }
+        }.accessibilityHidden(true)
+    }
+}
+
+/// The companion in the notch: Claude Code's little critter, or Codex's prompt.
+/// Walks while working, waves when it needs you, naps when all is quiet.
+struct Spark: View {
+    enum Mood { case walking, waving, happy, napping }
+    var agent: AgentKind
+    var avatar: Avatar? = nil
+    var phase: Phase
+    var size: CGFloat = 16
+    var animated = true
+    var napping = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.hushResting) private var resting
+    private var still: Bool { reduceMotion || resting }
+    private var glow: Color { phase == .asking ? Look.amber : phase == .done ? Look.sage : agent.tint }
+    private var mood: Mood { napping ? .napping : phase == .asking ? .waving : phase == .done ? .happy : .walking }
+
+    private var look: Avatar { avatar ?? .standard(agent) }
+    private var moving: Bool { animated && !still && (mood == .walking || mood == .waving) }
+
+    var body: some View {
+        Group {
+            #if os(macOS)
+            // Core Animation plays the frames, so the app itself does no work while it moves.
+            if moving {
+                Sprite(avatar: look, mood: mood, size: size, glow: NSColor(glow))
+                    .frame(width: size * Pixels.aspect(look.character), height: size)
+            } else { figure(0.5) }
+            #else
+            if moving {
+                TimelineView(.periodic(from: .now, by: mood == .waving ? 1 / 6 : 1 / 4)) { t in figure(t.date.timeIntervalSinceReferenceDate) }
+            } else { figure(0.5) }
+            #endif
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(agent.name) \(napping ? "resting" : phase.rawValue)")
+    }
+    private func figure(_ s: Double) -> some View {
+        let step = Int((s * 4).rounded())
+        return Pixels(character: look.character, mood: mood, step: step, blink: mood == .napping || s.truncatingRemainder(dividingBy: 3.4) < 0.18)
+            .fill(look.color, style: FillStyle(eoFill: false, antialiased: false))
+            .frame(width: size * Pixels.aspect(look.character), height: size)
+            .offset(y: mood == .waving && step % 2 == 0 ? -size * 0.06 : 0)
+            .shadow(color: glow.opacity(napping ? 0 : 0.5), radius: size * 0.28)
+    }
+}
+
+#if os(macOS)
+struct Sprite: NSViewRepresentable {
+    var avatar: Avatar
+    var mood: Spark.Mood
+    var size: CGFloat
+    var glow: NSColor
+    func makeNSView(context: Context) -> SpriteView { SpriteView() }
+    func updateNSView(_ v: SpriteView, context: Context) { v.show("\(avatar)\(mood)\(size)", self) }
+}
+
+final class SpriteView: NSView {
+    private var key = ""
+    private let sprite = CALayer()
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.masksToBounds = false
+        sprite.magnificationFilter = .nearest
+        layer?.addSublayer(sprite)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func show(_ k: String, _ s: Sprite) {
+        guard k != key else { return }
+        key = k
+        let w = s.size * Pixels.aspect(s.avatar.character), hop = (s.size * 0.06).rounded(.up)
+        let box = CGSize(width: w, height: s.size + hop)
+        func frame(_ step: Int, _ blink: Bool) -> CGImage? {
+            guard let c = CGContext(data: nil, width: Int(box.width * 2), height: Int(box.height * 2), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            c.setShouldAntialias(false)
+            c.translateBy(x: 0, y: box.height * 2); c.scaleBy(x: 2, y: -2)
+            c.addPath(Pixels(character: s.avatar.character, mood: s.mood, step: step, blink: blink).path(in: CGRect(x: 0, y: step % 2 == 0 ? 0 : hop, width: w, height: s.size)).cgPath)
+            c.setFillColor(NSColor(s.avatar.color).cgColor)
+            c.fillPath()
+            return c.makeImage()
+        }
+        let open = [frame(0, false), frame(1, false)].compactMap { $0 }, shut = [frame(0, true)].compactMap { $0 }
+        guard open.count == 2, shut.count == 1 else { return }
+        let frames = (0..<13).map { open[$0 % 2] } + [shut[0]]
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        sprite.frame = CGRect(x: 0, y: 0, width: box.width, height: box.height)
+        sprite.contentsScale = 2
+        sprite.contents = open[0]
+        sprite.shadowColor = s.glow.cgColor; sprite.shadowOpacity = 0.55; sprite.shadowRadius = s.size * 0.28; sprite.shadowOffset = .zero
+        CATransaction.commit()
+        let a = CAKeyframeAnimation(keyPath: "contents")
+        a.values = frames; a.calculationMode = .discrete
+        a.duration = Double(frames.count) / (s.mood == .waving ? 6 : 4)
+        a.repeatCount = .infinity; a.isRemovedOnCompletion = false
+        a.preferredFrameRateRange = CAFrameRateRange(minimum: 4, maximum: 8, preferred: 6)
+        sprite.removeAllAnimations()
+        sprite.add(a, forKey: "walk")
+    }
+}
+#endif
+
+extension Avatar {
+    static func standard(_ a: AgentKind) -> Avatar { a == .claude ? .init(character: .critter, hue: 0) : .init(character: .prompt, hue: 1) }
+    static func tone(_ hue: Int) -> Color {
+        [Color(red: 0.87, green: 0.48, blue: 0.35), Color(red: 0.56, green: 0.80, blue: 1), Color(red: 0.72, green: 0.62, blue: 1),
+         Color(red: 0.55, green: 0.84, blue: 0.62), Color(red: 1, green: 0.62, blue: 0.75), Color(red: 0.98, green: 0.82, blue: 0.45)][abs(hue % hues)]
+    }
+    var color: Color { Self.tone(hue) }
+}
+
+/// Tiny pixel friends. '#': body, 'o': eye, 'L'/'R': alternating feet, 'W': raised only while waving, 'w': lowered otherwise.
+struct Pixels: Shape {
+    var character: Character_
+    var mood: Spark.Mood
+    var step: Int
+    var blink: Bool
+    static func aspect(_ c: Character_) -> CGFloat { c == .critter ? 1.8 : 12 / 10 }
+
+    private var rows: [String] {
+        switch character {
+        case .critter: return critter
+        case .prompt: return ["            ", " ##         ", "  ##        ", "   ##       ", "    ##      ", "   ##       ", "  ##        ", " ##  LLLLL  ", "     LLLLL  ", "            "]
+        case .cat: return [" #       #  ", " ##     ##  ", " #########  ", " ##o###o##  ", " #########  ", " #########W ", "  #######  W", "  #######w# ", "  ####### # ", "  LR   LR   "]
+        case .ghost: return ["   ######   ", "  ########  ", " ########## ", " ##oo##oo## ", " ##oo##oo## ", "W##########W", "W##########W", " ########## ", " ########## ", " #L#R##L#R# "]
+        case .robot: return ["     ##     ", "     ##     ", " ########## ", "W#oo####oo#W", "W#oo####oo#W", " ########## ", "w###    ###w", "w##########w", "  LL    RR  ", "  ##    ##  "]
+        case .frog: return ["            ", "  ##    ##  ", " #oo#  #oo# ", " ########## ", "############", "W##      ##W", "W##########W", "  ########  ", "LL########RR", "###  ##  ###"]
+        case .duck: return ["    ####    ", "   ###o##   ", "   #########", "#  ######   ", "#########W  ", "#########WW ", " ########   ", "  ######    ", "   L  R     ", "   LL RR    "]
+        }
+    }
+    private var critter: [String] {
+        let even = step % 2 == 0
+        switch mood {
+        case .waving: return [even ? " # ############ # " : "   ############   ", " ####o######o#### ", "   ############   ", "   ############   ", "    # #    # #    "]
+        case .napping: return ["   ############   ", "   ############   ", "   ############   ", " ################ ", "    # #    # #    "]
+        default: return ["   ############   ", "   ##o######o##   ", " ################ ", "   ############   ", mood == .walking && !even ? "   # #    # #     " : "    # #    # #    "]
+        }
+    }
+    func path(in r: CGRect) -> Path {
+        let rows = rows
+        let w = r.width / CGFloat(rows[0].count), h = r.height / CGFloat(rows.count)
+        let even = step % 2 == 0, moving = mood == .walking
+        func on(_ c: Swift.Character) -> Bool {
+            switch c {
+            case "#": return true
+            case "o": return blink
+            case "L": return !moving || even
+            case "R": return !moving || !even
+            case "W": return mood == .waving && even
+            case "w": return !(mood == .waving && even)
+            default: return false
+            }
+        }
+        var p = Path()
+        for (y, row) in rows.enumerated() {
+            var start: Int?
+            for (x, c) in (row + " ").enumerated() {
+                if on(c) { if start == nil { start = x } }
+                else if let s = start { p.addRect(CGRect(x: r.minX + CGFloat(s) * w, y: r.minY + CGFloat(y) * h, width: CGFloat(x - s) * w, height: h + 0.35)); start = nil }
+            }
+        }
+        return p
+    }
+}

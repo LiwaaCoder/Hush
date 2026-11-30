@@ -1,0 +1,5 @@
+// Defaults that build for anyone. Put your own team in Local.xcconfig (not committed).
+BUNDLE_PREFIX = dev.hush.app
+MAC_SIGN = -
+CODE_SIGN_IDENTITY[sdk=macosx*] = $(MAC_SIGN)
+#include? "Local.xcconfig"
