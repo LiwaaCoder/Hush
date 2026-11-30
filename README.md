@@ -18,6 +18,8 @@ See what your agents are doing, answer them with one click, and carry on.
 
 ![Scenes](docs/scenes.gif)
 
+**What it says, as it says it.** "All 386 pass. Running the full suite, then pushing." Lines like that, spoken between two steps, show under the notch long enough to read, and stay in the card. (Claude Code only, for now.)
+
 **Real code, live.** New lines type themselves out under the notch with `+` and `−`, next to the command that ran and what it really printed. Searches appear in a little search bar.
 
 ![Live code, terminal and search](docs/live.png)
@@ -70,7 +72,7 @@ Both devices need to be on the same Wi-Fi. iOS suspends apps in the background, 
 - **Replies don't overrule your agent.** Claude receives them as hook messages, so it may still ask you to confirm something serious in the terminal.
 - **No accidental taps.** A card that just appeared ignores clicks for half a second.
 - **If Hush isn't running,** your agent just asks in its own window, as always. The × on any card does the same.
-- **Private.** No server, no account, no analytics. Summaries use Apple's on-device model. Code never leaves the Mac. Likely credentials, `.env` files and web address details are kept out of the code view, though no filter catches everything: turn **Show code** off when sharing your screen.
+- **Private.** No server, no account, no analytics. Summaries use Apple's on-device model. Code and what the agent says mid-task never leave the Mac. Likely credentials, `.env` files and web address details are kept out of the code view, and likely passwords and keys are covered in what it says, though no filter catches everything: turn **Show code** and **Show what it says while working** off when sharing your screen.
 - **The iPhone link** is direct and encrypted (TLS with a 256-bit key that only travels in the QR code). Forgetting the phone changes the key.
 - **Your settings are respected.** Hooks are added beside your own, backed up first, and removed cleanly.
 

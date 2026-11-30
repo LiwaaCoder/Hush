@@ -23,6 +23,7 @@ enum HookSettings {
                 ("UserPromptSubmit", group("event", ["timeout": 5])),
                 ("PreToolUse", group("event", ["async": true], matcher: "*")),
                 ("PostToolUse", group("event", ["async": true], matcher: "Bash")),
+                ("MessageDisplay", group("event", ["async": true])),   // what it says; async, so text is never held up
                 ("PermissionRequest", group("ask", ["timeout": 3600], matcher: "*")),
                 ("Notification", group("event", ["async": true], matcher: "idle_prompt")),
                 ("Stop", group("reply", ["asyncRewake": true, "timeout": 3600])),

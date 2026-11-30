@@ -224,6 +224,35 @@ enum Phrase {
         matches(s, "(api[_-]?key|secret|passw(or)?d|token|bearer|private[_-]?key|authorization)\\S*\\s*[:=\\s]\\s*['\"]?\\S{6,}|\\b(sk|pk|ghp|gho|xox[bp]|AKIA)[-_A-Za-z0-9]{12,}")
     }
 
+    // MARK: Notes
+
+    /// What the agent said between two steps, ready for a small space: its words, no code or tables.
+    static func note(_ raw: String) -> String? {
+        // A fence may still be open while the message streams in.
+        let prose = raw.replacingOccurrences(of: "```[\\s\\S]*?(```|$)", with: "\n", options: .regularExpression)
+            .replacingOccurrences(of: "\\[([^\\]]*)\\]\\([^)]*\\)", with: "$1", options: .regularExpression)
+            .replacingOccurrences(of: "(?m)^[ \\t]*(#+|>|[-*]|\\d+\\.)[ \\t]+", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "\\*\\*|`", with: "", options: .regularExpression)
+        var left = 300
+        var out: [String] = []
+        for l in prose.components(separatedBy: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) where l.count > 1 && !l.hasPrefix("|") && !matches(l, "^[-=_*]{3,}$") {
+            guard left > 20, out.count < 5 else { break }
+            let t = clip(visible(masked(l)), left)
+            out.append(t); left -= t.count
+        }
+        return out.isEmpty ? nil : out.joined(separator: "\n")
+    }
+    /// Prose talks about tokens and passwords all the time, so only the value itself is covered.
+    static func masked(_ s: String) -> String {
+        let key = "(?:api[_-]?key|secret|passw(?:or)?d|token|private[_-]?key|authorization)\\w*"
+        return ["(?i)(\\bbearer\\s+)(?=\\S*\\d)\\S{6,}",
+                "(?i)(\(key)[\"']?\\s*[:=]\\s*)(?!bearer\\b)(?=\\S*[\\d\"'])\\S{6,}",
+                "(?i)(\(key)\\s+(?:is|was)\\s+)(?=\\S*\\d)\\S{6,}",
+                "()\\b(?:sk|pk|rk|ghp|gho|github_pat|xox[bp]|AKIA|eyJ)[-_.A-Za-z0-9]{12,}",
+                "()\\b(?=[A-Za-z_-]*\\d)(?=[\\d_-]*[A-Za-z])[A-Za-z0-9_-]{32,}"]
+            .reduce(s) { $0.replacingOccurrences(of: $1, with: "$1•••", options: .regularExpression) }
+    }
+
     // MARK: Wrapping up
 
     static func headline(_ message: String) -> String {

@@ -99,6 +99,7 @@ struct SettingsView: View {
             Section("Feel") {
                 Toggle("Open by itself when asked something", isOn: $prefs.pop)
                 Toggle("Stay open while working", isOn: $prefs.stay)
+                Toggle("Show what it says while working", isOn: $prefs.notes)
                 Toggle("Show code", isOn: $prefs.code)
                 Toggle("Peek at new code as it's written", isOn: $prefs.peek).disabled(!prefs.code)
                 Toggle("Soft sounds", isOn: $prefs.sound)

@@ -71,6 +71,8 @@ struct SessionState: Codable, Hashable, Identifiable {
     var started: Double     // unix time
     var ask: Ask?
     var snippet: Snippet?
+    /// What it last said between two steps, in its own words. Mac only, like the code.
+    var note: String?
     var avatar: Avatar?
     var doing: Doing?
     var tool: ToolMark?

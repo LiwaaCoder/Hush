@@ -42,7 +42,20 @@ struct IslandView: View {
     var openSettings: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var still
 
-    private var focus: SessionState? { store.sessions.first { $0.id == model.selected } ?? store.focus }
+    private var focus: SessionState? {
+        if let s = store.sessions.first(where: { $0.id == model.selected }) { return s }
+        // Whoever just spoke steps forward, but never over a question or under your pointer.
+        if !model.hovering, store.focus?.phase != .asking, let s = speaker { return s }
+        return store.focus
+    }
+    private var speaker: SessionState? {
+        guard prefs.notes, let n = store.note else { return nil }
+        return store.sessions.first { $0.id == n.session && $0.phase == .working && $0.note != nil }
+    }
+    private var saying: String? {
+        guard let f = focus, !open, !live, let s = speaker, s.id == f.id else { return nil }
+        return f.note
+    }
     private var open: Bool {
         guard focus != nil else { return false }
         // Notch-sized until you hover; only a real question may open it.
@@ -58,10 +71,11 @@ struct IslandView: View {
         return prefs.stay && f.phase == .working && !model.tucked.contains(key(f))
     }
     private var peek: Store.Peek? {
-        guard let f = focus, !open, !live, f.phase == .working, let p = store.peek, p.session == f.id else { return nil }
+        guard let f = focus, !open, !live, saying == nil, f.phase == .working, let p = store.peek, p.session == f.id else { return nil }
         return p
     }
-    private var corner: CGFloat { open ? 30 : live || peek != nil ? 20 : 11 }
+    private var peeking: Bool { peek != nil || saying != nil }
+    private var corner: CGFloat { open ? 30 : live || peeking ? 20 : 11 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -75,7 +89,8 @@ struct IslandView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(still ? .easeOut(duration: 0.15) : .spring(response: 0.42, dampingFraction: 0.82), value: open)
         .animation(still ? .easeOut(duration: 0.15) : .spring(response: 0.42, dampingFraction: 0.84), value: live)
-        .animation(still ? .easeOut(duration: 0.15) : .spring(response: 0.38, dampingFraction: 0.86), value: peek != nil)
+        .animation(still ? .easeOut(duration: 0.15) : .spring(response: 0.38, dampingFraction: 0.86), value: peeking)
+        .animation(still ? .easeOut(duration: 0.15) : .spring(response: 0.38, dampingFraction: 0.86), value: saying)
         .animation(still ? nil : .spring(response: 0.4, dampingFraction: 0.85), value: store.sessions)
         .environment(\.colorScheme, .dark)
         .environment(\.hushResting, model.resting)
@@ -85,6 +100,13 @@ struct IslandView: View {
         if let f = focus {
             VStack(spacing: 0) {
                 wings(f)
+                if let t = saying {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(f.project).font(Look.font(11)).foregroundStyle(Look.soft).lineLimit(1)
+                        NoteText(text: t, lines: 6)
+                    }
+                    .padding(.horizontal, 20).padding(.top, 3).padding(.bottom, 14).transition(.opacity)
+                }
                 if let p = peek {
                     CodeGlimpse(snippet: p.snippet, tint: f.agent.tint, rows: 5, bare: true).id(p.snippet)
                         .padding(.horizontal, 18).padding(.top, 2).padding(.bottom, 13).transition(.opacity)
@@ -94,7 +116,7 @@ struct IslandView: View {
                     card(f).transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .top)).combined(with: .offset(y: -6)))
                 }
             }
-            .frame(width: open ? 420 : live ? 350 : peek != nil ? 340 : model.notch.width + 2 * wing + 2 * shoulder)
+            .frame(width: open ? 420 : live ? 350 : peeking ? 340 : model.notch.width + 2 * wing + 2 * shoulder)
         } else {
             // Nothing running: the critter simply naps beside the notch.
             HStack(spacing: 0) {
@@ -115,6 +137,7 @@ struct IslandView: View {
                 Spacer(minLength: 6)
                 Beads(beads: f.beads, agent: f.agent, live: true, max: 6)
             }
+            if prefs.notes, let t = f.note { NoteText(text: t, lines: 4) }
             if prefs.code, let s = f.snippet { CodeGlimpse(snippet: s, tint: f.agent.tint) }
         }
         .padding(.horizontal, 24).padding(.top, 5).padding(.bottom, 15)
@@ -125,7 +148,7 @@ struct IslandView: View {
     /// Black where it meets the real notch, then the colour melts in.
     private var backdrop: some View {
         GeometryReader { g in
-            let tint = open || live || peek != nil ? prefs.backdrop.color(focus?.avatar) : .black
+            let tint = open || live || peeking ? prefs.backdrop.color(focus?.avatar) : .black
             let top = min(1, model.notch.height / max(g.size.height, 1))
             NotchShape(shoulder: shoulder, corner: corner)
                 .fill(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: top * 0.9),
@@ -204,6 +227,7 @@ struct IslandView: View {
                     }
                     Spacer(minLength: 8)
                 }
+                if f.phase == .working, prefs.notes, let t = f.note { NoteText(text: t, lines: 6) }
                 if f.phase == .working, prefs.code, let s = f.snippet { CodeGlimpse(snippet: s, tint: f.agent.tint) }
                 if let a = f.ask { ReplyRow(ask: a, agent: f.agent, store: store, model: model).id(a.id) }
             }
@@ -215,6 +239,17 @@ struct IslandView: View {
     }
     private func done(_ f: SessionState) -> String {
         f.files == 0 ? "All done" : "\(f.files) file\(f.files == 1 ? "" : "s") touched"
+    }
+}
+
+/// What it said between two steps, in its own words.
+struct NoteText: View {
+    var text: String
+    var lines: Int
+    var body: some View {
+        Text(verbatim: text).font(Look.font(13)).foregroundStyle(Look.ink).lineLimit(lines).lineSpacing(1.5)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading).contentTransition(.opacity)
     }
 }
 

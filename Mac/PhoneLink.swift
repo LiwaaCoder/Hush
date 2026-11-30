@@ -97,7 +97,7 @@ import Security
     private func snapshot(_ s: [SessionState]) -> Snapshot {
         var s = s
         // Big payloads stay on the Mac.
-        for i in s.indices { s[i].snippet = nil; if let d = s[i].ask?.detail, d.count > 4000 { s[i].ask?.detail = String(d.prefix(4000)) + "\n… (see the rest on your Mac)"; s[i].ask?.risk = .risky } }
+        for i in s.indices { s[i].snippet = nil; s[i].note = nil; if let d = s[i].ask?.detail, d.count > 4000 { s[i].ask?.detail = String(d.prefix(4000)) + "\n… (see the rest on your Mac)"; s[i].ask?.risk = .risky } }
         return Snapshot(mac: Host.current().localizedName ?? "Mac", sessions: s)
     }
     private func broadcast(_ s: [SessionState]) {

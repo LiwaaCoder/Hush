@@ -83,6 +83,26 @@ final class PhraseTests: XCTestCase {
         XCTAssertEqual(Tools.editor(host: "com.apple.Terminal", file: "a.ts", running: ["com.apple.dt.Xcode", "com.microsoft.VSCode"]).apps.first, "com.microsoft.VSCode")
         XCTAssertEqual(Tools.editor(host: "com.apple.Terminal", file: "a.ts", running: []).apps, ["com.apple.Terminal"])
     }
+    func testNotes() {
+        let said = "All 386 pass (the two earlier failures were timeouts while the machine was busy; a rerun is clean). Running the full backend suite on exactly what will ship, then pushing."
+        XCTAssertEqual(Phrase.note(said), said)
+        XCTAssertEqual(Phrase.note("**Fixed** `snake_case_name`.\n\n- one\n- two\n```sh\nrm x\n```\n| a | b |"), "Fixed snake_case_name.\none\ntwo")
+        XCTAssertEqual(Phrase.note("Trying this:\n```js\nconst a = 1"), "Trying this:")
+        XCTAssertNil(Phrase.note("")); XCTAssertNil(Phrase.note("```\nx\n```"))
+        XCTAssertLessThan(Phrase.note(String(repeating: "word and more ", count: 200))!.count, 310)
+        // Talking about credentials is fine; showing one isn't.
+        for s in ["The token refresh is fixed.", "Password reset works, and the secret rotation passes.", "The token is refreshed on launch."] { XCTAssertEqual(Phrase.note(s), s) }
+        for (s, v) in [("Set API_KEY=abcdefgh123 and retry", "abcdefgh123"), ("The password is hunter22x", "hunter22x"), ("Using Bearer abc123defgh", "abc123defgh"), ("Authorization: Bearer abc123defgh", "abc123defgh"),
+                       ("Found sk-ant-REDACTED", "sk-ant-REDACTED"), ("It is 0123456789abcdef0123456789abcdef01234567", "0123456789abcdef")] {
+            XCTAssertFalse(Phrase.note(s)!.contains(v), s); XCTAssertTrue(Phrase.note(s)!.contains("•••"), s)
+        }
+    }
+    func testNotesNeverHoldUpClaude() {
+        let on = HookSettings.adding([:], .claude)
+        let g = ((on["hooks"] as! [String: Any])["MessageDisplay"] as! [[String: Any]])[0]
+        XCTAssertEqual((g["hooks"] as! [[String: Any]])[0]["async"] as? Bool, true)
+        XCTAssertNil((HookSettings.adding([:], .codex)["hooks"] as! [String: Any])["MessageDisplay"])
+    }
     func testHooksAreAdditive() {
         let mine: [String: Any] = ["model": "x", "hooks": ["Stop": [["hooks": [["type": "command", "command": "notchi"]]]], "Other": [["hooks": [["command": "z"]]]]]]
         let on = HookSettings.adding(mine, .claude)

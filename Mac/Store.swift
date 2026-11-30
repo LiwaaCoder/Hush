@@ -31,6 +31,45 @@ import SwiftUI
         DispatchQueue.main.asyncAfter(deadline: .now() + 4.5) { [weak self] in if self?.peek?.id == n { self?.peek = nil } }
     }
 
+    /// Something it just said, like "All 386 pass, pushing next": stays long enough to be read.
+    struct Note: Equatable { var session: String; var id: Int }
+    @Published private(set) var note: Note?
+    private var spoken: [String: (message: String, parts: [Int: String])] = [:]
+    private var turns: [String: String] = [:]
+    private var ended: [String: (turn: String?, at: Date)] = [:]
+
+    private func said(_ id: String, _ p: [String: Any]) {
+        // Helpers talk to their agent, not to you.
+        guard Prefs.shared.notes, p["agent_id"] == nil, base[id] != nil,
+              let message = p["message_id"] as? String, let delta = p["delta"] as? String else { return }
+        let turn = p["turn_id"] as? String
+        if base[id]?.phase == .done {
+            // Woken by its own background work, or just the tail of what it already finished saying?
+            if let e = ended[id], e.turn == turn || Date().timeIntervalSince(e.at) < 2 { return }
+            release(session: id)
+            base[id]?.phase = .working
+            base[id]?.line = "Thinking"
+            base[id]?.tool = nil
+            doing(id, .thinking)
+        }
+        turns[id] = turn
+        // Hooks run side by side, so pieces of one message can arrive out of order.
+        if spoken[id]?.message != message { spoken[id] = (message, [:]) }
+        spoken[id]?.parts[p["index"] as? Int ?? 0] = String(delta.prefix(4000))
+        let whole = (spoken[id]?.parts ?? [:]).sorted { $0.key < $1.key }.map(\.value).joined()
+        guard let text = Phrase.note(whole), text != base[id]?.note else { return }
+        base[id]?.note = text
+        peeks += 1
+        let n = peeks
+        note = Note(session: id, id: n)
+        DispatchQueue.main.asyncAfter(deadline: .now() + min(14, 4 + Double(text.count) / 22)) { [weak self] in if self?.note?.id == n { self?.note = nil } }
+    }
+    private func hush(_ id: String) {
+        base[id]?.note = nil
+        spoken[id] = nil
+        if note?.session == id { note = nil }
+    }
+
     private struct Waiting {
         var ask: Ask
         var session: String
@@ -115,6 +154,8 @@ import SwiftUI
                 base[id]?.snippet = s
                 show(s, id)
             }
+        case "MessageDisplay":
+            said(id, p)
         case "PermissionRequest":
             guard let r = call.responder else { break }
             if base[id] == nil { begin(id, call.agent, cwd, title: project(cwd)) }
@@ -124,11 +165,13 @@ import SwiftUI
             // Claude reports background work that will wake it again; that isn't "done".
             release(session: id)
             guard base[id] != nil else { call.responder?.release(); return }
+            ended[id] = (turns[id], .now)
+            hush(id)
             finish(id, call, msg)
         case "Notification":
             if base[id]?.phase == .working { base[id]?.phase = .done; base[id]?.line = "Waiting for you" }
         case "SessionEnd":
-            release(session: id); base[id] = nil; edited[id] = nil; touched[id] = nil; acts[id] = nil; cwds[id] = nil; hosts[id] = nil
+            release(session: id); hush(id); base[id] = nil; turns[id] = nil; ended[id] = nil; edited[id] = nil; touched[id] = nil; acts[id] = nil; cwds[id] = nil; hosts[id] = nil
         default:
             call.responder?.release()
         }
@@ -167,6 +210,7 @@ import SwiftUI
 
     private func begin(_ id: String, _ a: AgentKind, _ cwd: String, title: String) {
         edited[id] = []
+        hush(id)
         base[id] = SessionState(id: id, agent: a, project: project(cwd), title: title.isEmpty ? project(cwd) : title, line: "Thinking",
                                 phase: .working, beads: [], files: 0, started: Date().timeIntervalSince1970)
         acts[id, default: 0] += 1
@@ -350,6 +394,7 @@ import SwiftUI
                 base[w.session]?.line = "Thinking"
                 base[w.session]?.beads = []
                 base[w.session]?.snippet = nil
+                hush(w.session)
                 base[w.session]?.doing = .thinking
                 base[w.session]?.tool = nil
                 base[w.session]?.started = Date().timeIntervalSince1970
@@ -382,6 +427,7 @@ import SwiftUI
     func dismiss(session id: String) {
         waiting.filter { $0.session == id }.forEach { $0.responder.release() }
         waiting.removeAll { $0.session == id }
+        hush(id)
         base[id] = nil
         publish()
     }
