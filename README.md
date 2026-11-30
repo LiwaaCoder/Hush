@@ -12,12 +12,15 @@ See what your agents are doing, answer them with one click, and carry on.
 
 ## What it does
 
-- **Lives in the notch.** A little character walks while your agent works, waves when it needs you, and naps when all is quiet.
-- **Speaks gently.** "Shaping checkout view", not a wall of logs. A few lines of the real code as it's written, if you like.
+- **Lives in the notch.** Barely bigger than the notch itself. A little character acts out what your agent is doing: thinking, reading, writing, running, testing, browsing, shipping. It waves when it needs you and naps when all is quiet.
+- **Shows the tool in hand.** Chrome, Figma, Docker, GitHub or any MCP server appears with its icon.
+- **Speaks gently.** "Shaping checkout view", not a wall of logs. New code types itself out under the notch for a moment, with real terminal output; hover to see more.
 - **One-click answers.** *Yes, allow. Not yet. Now deploy to backend.* Hush picks up what Claude offers and adds your own quick replies.
 - **Many agents, one glance.** Each gets its own character and colour. Hover to see where it is (`Aurora · VS Code · CheckoutView`), click to look closer, and jump straight to its window.
 - **Your colours.** Pick a background that melts out of the notch, or let it match the character.
 - **On your iPhone too.** Live in the Dynamic Island and on the Lock Screen, with answers right there.
+
+![What each scene looks like](docs/scenes.gif)
 
 ![Characters](docs/characters.png)
 

@@ -6,6 +6,14 @@ enum AgentKind: String, Codable, Hashable {
 }
 enum Phase: String, Codable, Hashable { case working, asking, done }
 enum Bead: String, Codable, Hashable { case look, shape, run, web, help, ship }
+/// The tool in its hands: shown as that app's icon, or a symbol.
+struct ToolMark: Codable, Hashable {
+    var name: String
+    var symbol: String
+    var apps: [String]
+}
+/// What it's up to this moment, acted out beside the character.
+enum Doing: String, Codable, Hashable, CaseIterable { case thinking, reading, writing, running, testing, web, helping, shipping, asking, done }
 enum Risk: String, Codable, Hashable { case calm, unsure, risky }
 enum AskKind: String, Codable, Hashable { case permission, question, plan, reply }
 
@@ -39,9 +47,14 @@ struct Avatar: Codable, Hashable {
 }
 
 /// A glimpse of what's being written. Mac only: it never travels to the phone.
+struct CodeLine: Codable, Hashable {
+    enum Kind: String, Codable { case add, remove, command, output }
+    var text: String
+    var kind: Kind
+}
 struct Snippet: Codable, Hashable {
     var name: String
-    var lines: [String]
+    var lines: [CodeLine]
     var added: Int
     var removed: Int
 }
@@ -59,6 +72,8 @@ struct SessionState: Codable, Hashable, Identifiable {
     var ask: Ask?
     var snippet: Snippet?
     var avatar: Avatar?
+    var doing: Doing?
+    var tool: ToolMark?
     /// Where it lives: the app, and the page it's on.
     var app: String?
     var page: String?

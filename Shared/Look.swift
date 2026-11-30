@@ -95,21 +95,22 @@ struct Beads: View {
 /// The companion in the notch: Claude Code's little critter, or Codex's prompt.
 /// Walks while working, waves when it needs you, naps when all is quiet.
 struct Spark: View {
-    enum Mood { case walking, waving, happy, napping }
+    enum Mood { case walking, thinking, typing, looking, waving, happy, napping }
     var agent: AgentKind
     var avatar: Avatar? = nil
     var phase: Phase
     var size: CGFloat = 16
     var animated = true
     var napping = false
+    var doing: Doing? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.hushResting) private var resting
     private var still: Bool { reduceMotion || resting }
     private var glow: Color { phase == .asking ? Look.amber : phase == .done ? Look.sage : agent.tint }
-    private var mood: Mood { napping ? .napping : phase == .asking ? .waving : phase == .done ? .happy : .walking }
+    private var mood: Mood { napping ? .napping : phase == .asking ? .waving : phase == .done ? .happy : doing == .thinking ? .thinking : doing == .writing || doing == .running ? .typing : doing == .reading || doing == .web ? .looking : .walking }
 
     private var look: Avatar { avatar ?? .standard(agent) }
-    private var moving: Bool { animated && !still && (mood == .walking || mood == .waving) }
+    private var moving: Bool { animated && !still && (mood != .happy && mood != .napping) }
 
     var body: some View {
         Group {
@@ -161,36 +162,65 @@ final class SpriteView: NSView {
     required init?(coder: NSCoder) { fatalError() }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func show(_ k: String, _ s: Sprite) {
+    static func draw(_ box: CGSize, _ paint: (CGContext) -> Void) -> CGImage? {
+        guard let c = CGContext(data: nil, width: Int(box.width * 2), height: Int(box.height * 2), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        c.setShouldAntialias(false)
+        c.translateBy(x: 0, y: box.height * 2); c.scaleBy(x: 2, y: -2)
+        paint(c)
+        return c.makeImage()
+    }
+    func play(_ k: String, box: CGSize, glow: NSColor, radius: CGFloat, fps: Double, _ make: () -> [CGImage]) {
         guard k != key else { return }
+        let frames = make()
+        guard let first = frames.first else { return }
         key = k
-        let w = s.size * Pixels.aspect(s.avatar.character), hop = (s.size * 0.06).rounded(.up)
-        let box = CGSize(width: w, height: s.size + hop)
-        func frame(_ step: Int, _ blink: Bool) -> CGImage? {
-            guard let c = CGContext(data: nil, width: Int(box.width * 2), height: Int(box.height * 2), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-            c.setShouldAntialias(false)
-            c.translateBy(x: 0, y: box.height * 2); c.scaleBy(x: 2, y: -2)
-            c.addPath(Pixels(character: s.avatar.character, mood: s.mood, step: step, blink: blink).path(in: CGRect(x: 0, y: step % 2 == 0 ? 0 : hop, width: w, height: s.size)).cgPath)
-            c.setFillColor(NSColor(s.avatar.color).cgColor)
-            c.fillPath()
-            return c.makeImage()
-        }
-        let open = [frame(0, false), frame(1, false)].compactMap { $0 }, shut = [frame(0, true)].compactMap { $0 }
-        guard open.count == 2, shut.count == 1 else { return }
-        let frames = (0..<13).map { open[$0 % 2] } + [shut[0]]
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        sprite.frame = CGRect(x: 0, y: 0, width: box.width, height: box.height)
+        sprite.frame = CGRect(origin: .zero, size: box)
         sprite.contentsScale = 2
-        sprite.contents = open[0]
-        sprite.shadowColor = s.glow.cgColor; sprite.shadowOpacity = 0.55; sprite.shadowRadius = s.size * 0.28; sprite.shadowOffset = .zero
+        sprite.contents = first
+        sprite.shadowColor = glow.cgColor; sprite.shadowOpacity = 0.55; sprite.shadowRadius = radius; sprite.shadowOffset = .zero
         CATransaction.commit()
         let a = CAKeyframeAnimation(keyPath: "contents")
         a.values = frames; a.calculationMode = .discrete
-        a.duration = Double(frames.count) / (s.mood == .waving ? 6 : 4)
+        a.duration = Double(frames.count) / fps
         a.repeatCount = .infinity; a.isRemovedOnCompletion = false
-        a.preferredFrameRateRange = CAFrameRateRange(minimum: 4, maximum: 8, preferred: 6)
+        a.preferredFrameRateRange = CAFrameRateRange(minimum: 4, maximum: 8, preferred: 8)
         sprite.removeAllAnimations()
-        sprite.add(a, forKey: "walk")
+        sprite.add(a, forKey: "play")
+    }
+    func bob(_ k: String, image: CGImage, size: CGFloat, moving: Bool) {
+        guard k != key else { return }
+        key = k
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        sprite.magnificationFilter = .linear
+        sprite.contentsGravity = .resizeAspect
+        sprite.frame = CGRect(x: 0, y: 0, width: size, height: size)
+        sprite.contents = image
+        sprite.shadowColor = NSColor.white.cgColor; sprite.shadowOpacity = 0.25; sprite.shadowRadius = size * 0.2; sprite.shadowOffset = .zero
+        CATransaction.commit()
+        sprite.removeAllAnimations()
+        guard moving else { return }
+        let a = CAKeyframeAnimation(keyPath: "transform.translation.y")
+        a.values = [0, 0.8, 1.4, 0.8, 0, -0.4]; a.calculationMode = .discrete
+        a.duration = 0.9; a.repeatCount = .infinity; a.isRemovedOnCompletion = false
+        a.preferredFrameRateRange = CAFrameRateRange(minimum: 4, maximum: 8, preferred: 8)
+        sprite.add(a, forKey: "bob")
+    }
+    func show(_ k: String, _ s: Sprite) {
+        let w = s.size * Pixels.aspect(s.avatar.character), hop = (s.size * 0.06).rounded(.up)
+        let box = CGSize(width: w, height: s.size + hop)
+        // thinking sways slowly, typing is quick, waving is lively
+        let fps: Double = s.mood == .waving ? 6 : s.mood == .typing ? 7 : s.mood == .thinking ? 2 : s.mood == .looking ? 5 : 4
+        play(k, box: box, glow: s.glow, radius: s.size * 0.28, fps: fps) {
+            (0..<16).compactMap { n in
+                SpriteView.draw(box) { c in
+                    let lift = s.mood == .typing || s.mood == .looking ? hop * 0.5 : n % 2 == 0 ? 0 : hop
+                    c.addPath(Pixels(character: s.avatar.character, mood: s.mood, step: n, blink: n == 15 || (s.mood == .thinking && n == 6)).path(in: CGRect(x: 0, y: lift, width: w, height: s.size)).cgPath)
+                    c.setFillColor(NSColor(s.avatar.color).cgColor)
+                    c.fillPath()
+                }
+            }
+        }
     }
 }
 #endif
@@ -229,6 +259,14 @@ struct Pixels: Shape {
         let even = step % 2 == 0
         switch mood {
         case .waving: return [even ? " # ############ # " : "   ############   ", " ####o######o#### ", "   ############   ", "   ############   ", "    # #    # #    "]
+        case .typing: return even // little arms tapping away, eyes down
+            ? ["   ############   ", "   ############   ", "   ##o######o##   ", " ############## # ", "    # #    # #    "].map { $0 }
+            : ["   ############   ", "   ############   ", "   ##o######o##   ", " # ############## ", "    # #    # #    "]
+        case .looking: // scanning along the lines
+            let eyes = ["   #o######o###   ", "   ##o######o##   ", "   ###o######o#   ", "   ##o######o##   "][step / 2 % 4]
+            return ["   ############   ", blink ? "   ############   " : String(eyes.prefix(18)), " ################ ", "   ############   ", "    # #    # #    "]
+        case .thinking: // eyes wander up and across
+            return [["   ############   ", "   ####o#####o#   "], ["   ############   ", "   #o#####o####   "]][step / 4 % 2] + [" ################ ", "   ############   ", "    # #    # #    "]
         case .napping: return ["   ############   ", "   ############   ", "   ############   ", " ################ ", "    # #    # #    "]
         default: return ["   ############   ", "   ##o######o##   ", " ################ ", "   ############   ", mood == .walking && !even ? "   # #    # #     " : "    # #    # #    "]
         }
@@ -236,7 +274,7 @@ struct Pixels: Shape {
     func path(in r: CGRect) -> Path {
         let rows = rows
         let w = r.width / CGFloat(rows[0].count), h = r.height / CGFloat(rows.count)
-        let even = step % 2 == 0, moving = mood == .walking
+        let even = step % 2 == 0, moving = mood == .walking || mood == .typing
         func on(_ c: Swift.Character) -> Bool {
             switch c {
             case "#": return true

@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var codex = HookSettings.connected(.codex)
     @State private var login = SMAppService.mainApp.status == .enabled
     @State private var error: String?
+    @State private var stale = HookSettings.outdated(.claude) || HookSettings.outdated(.codex)
     @State private var newReply = ""
 
     var body: some View {
@@ -16,6 +17,16 @@ struct SettingsView: View {
             Section {
                 Toggle(isOn: agent(.claude, $claude)) { label(.claude, "Claude Code") }
                 Toggle(isOn: agent(.codex, $codex)) { label(.codex, "Codex") }
+                if stale {
+                    HStack {
+                        Text("New: live terminal output.").foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Update") {
+                            do { for a in [AgentKind.claude, .codex] where HookSettings.outdated(a) { try HookSettings.set(a, on: true) }; stale = false }
+                            catch { self.error = "Couldn't update the settings, so nothing was changed." }
+                        }
+                    }
+                }
                 if codex { Text("Type /hooks in Codex once and trust Hush.").font(.callout).foregroundStyle(.secondary) }
                 if let error { Text(error).font(.callout).foregroundStyle(.red) }
             }
@@ -86,8 +97,10 @@ struct SettingsView: View {
                 }.padding(.vertical, 4)
             }
             Section("Feel") {
+                Toggle("Open by itself when asked something", isOn: $prefs.pop)
                 Toggle("Stay open while working", isOn: $prefs.stay)
-                Toggle("Show code as it's written", isOn: $prefs.code)
+                Toggle("Show code", isOn: $prefs.code)
+                Toggle("Peek at new code as it's written", isOn: $prefs.peek).disabled(!prefs.code)
                 Toggle("Soft sounds", isOn: $prefs.sound)
                 Toggle("⌃⌥Y to allow, ⌃⌥N to refuse", isOn: $prefs.shortcuts)
                 Toggle("Let Codex pause briefly for a quick reply", isOn: $prefs.codexHold)

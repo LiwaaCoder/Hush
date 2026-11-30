@@ -42,7 +42,7 @@ final class PhraseTests: XCTestCase {
     }
     func testSnippets() {
         let s = Phrase.snippet(tool: "Edit", input: ["file_path": "/p/a.swift", "old_string": "let a = 1\nlet b = 2", "new_string": "let a = 1\n  let c = 3"], cwd: "/p")
-        XCTAssertEqual(s, Snippet(name: "a.swift", lines: ["let c = 3"], added: 1, removed: 1))
+        XCTAssertEqual(s, Snippet(name: "a.swift", lines: [CodeLine(text: "let b = 2", kind: .remove), CodeLine(text: "  let c = 3", kind: .add)], added: 1, removed: 1))
         XCTAssertNil(Phrase.snippet(tool: "Write", input: ["file_path": "/p/.env", "content": "A=1"], cwd: "/p"))
         XCTAssertNil(Phrase.snippet(tool: "Write", input: ["file_path": "/p/a.js", "content": "const API_KEY = 'abcdefgh123'"], cwd: "/p"))
         XCTAssertNil(Phrase.snippet(tool: "Bash", input: ["command": "curl -H 'Authorization: Bearer abcdefghijk'"], cwd: "/p"))
@@ -58,6 +58,19 @@ final class PhraseTests: XCTestCase {
         XCTAssertFalse(Phrase.deployable(d)); XCTAssertFalse(Phrase.deployable(NSHomeDirectory()))
         try "{\"scripts\":{\"deploy:api\":\"x\"}}".write(toFile: d + "/package.json", atomically: true, encoding: .utf8)
         XCTAssertTrue(Phrase.deployable(d))
+    }
+    func testToolMarks() {
+        XCTAssertEqual(Tools.mark(tool: "mcp__claude-in-chrome__navigate", input: [:])?.name, "Chrome")
+        XCTAssertEqual(Tools.line("mcp__chrome-devtools__take_screenshot", Tools.mark(tool: "mcp__chrome-devtools__take_screenshot", input: [:])!), "Chrome: take screenshot")
+        XCTAssertEqual(Tools.mark(tool: "mcp__my_weather__get", input: [:])?.name, "My weather")
+        XCTAssertEqual(Tools.mark(tool: "Bash", input: ["command": "docker build ."])?.name, "Docker")
+        XCTAssertNil(Tools.mark(tool: "Edit", input: [:])); XCTAssertNil(Tools.mark(tool: "Bash", input: ["command": "ls"]))
+    }
+    func testOutput() {
+        XCTAssertEqual(Phrase.output(["stdout": "\u{1B}[32mok\u{1B}[0m\n\n42 passed\n"], command: "npm test").map(\.text), ["ok", "42 passed"])
+        XCTAssertEqual(Phrase.output(["stdout": "A=1"], command: "cat .env"), [])
+        XCTAssertEqual(Phrase.output(["stdout": "A=1"], command: "printenv"), [])
+        XCTAssertEqual(Phrase.output(["stdout": "API_KEY=abcdefgh12345\nfine"], command: "x").map(\.text), ["fine"])
     }
     func testHooksAreAdditive() {
         let mine: [String: Any] = ["model": "x", "hooks": ["Stop": [["hooks": [["type": "command", "command": "notchi"]]]], "Other": [["hooks": [["command": "z"]]]]]]

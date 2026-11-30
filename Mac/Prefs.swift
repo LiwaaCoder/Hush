@@ -9,6 +9,8 @@ import SwiftUI
     @Published var home: Character_ { didSet { d.set(home.rawValue, forKey: "home") } }
     @Published var stay: Bool { didSet { d.set(stay, forKey: "stay") } }
     @Published var code: Bool { didSet { d.set(code, forKey: "code") } }
+    @Published var peek: Bool { didSet { d.set(peek, forKey: "peek") } }
+    @Published var pop: Bool { didSet { d.set(pop, forKey: "pop") } }
     @Published var sound: Bool { didSet { d.set(sound, forKey: "sound") } }
     @Published var shortcuts: Bool { didSet { d.set(shortcuts, forKey: "shortcuts") } }
     @Published var codexHold: Bool { didSet { d.set(codexHold, forKey: "codexHold") } }
@@ -20,8 +22,10 @@ import SwiftUI
         replies = d.stringArray(forKey: "replies") ?? ["Now deploy to backend", "Run the tests"]
         backdrop = Backdrop(rawValue: d.string(forKey: "backdrop") ?? "") ?? .midnight
         home = Avatar.home
-        stay = d.object(forKey: "stay") as? Bool ?? true
+        stay = d.object(forKey: "stay") as? Bool ?? false
         code = d.object(forKey: "code") as? Bool ?? true
+        peek = d.object(forKey: "peek") as? Bool ?? true
+        pop = d.object(forKey: "pop") as? Bool ?? true
         sound = d.object(forKey: "sound") as? Bool ?? true
         shortcuts = d.object(forKey: "shortcuts") as? Bool ?? true
         codexHold = d.object(forKey: "codexHold") as? Bool ?? true

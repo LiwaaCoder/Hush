@@ -22,6 +22,7 @@ enum HookSettings {
             return [
                 ("UserPromptSubmit", group("event", ["timeout": 5])),
                 ("PreToolUse", group("event", ["async": true], matcher: "*")),
+                ("PostToolUse", group("event", ["async": true], matcher: "Bash")),
                 ("PermissionRequest", group("ask", ["timeout": 3600], matcher: "*")),
                 ("Notification", group("event", ["async": true], matcher: "idle_prompt")),
                 ("Stop", group("reply", ["asyncRewake": true, "timeout": 3600])),
@@ -31,6 +32,7 @@ enum HookSettings {
         return [
             ("UserPromptSubmit", group("event", ["timeout": 5])),
             ("PreToolUse", group("event", ["timeout": 5], matcher: "*")),
+            ("PostToolUse", group("event", ["timeout": 5], matcher: "Bash")),
             ("PermissionRequest", group("ask", ["timeout": 180], matcher: "*")),
             ("Stop", group("hold", ["timeout": 90])),
         ]
@@ -61,6 +63,13 @@ enum HookSettings {
     static func connected(_ a: AgentKind) -> Bool {
         guard let d = try? Data(contentsOf: file(a)) else { return false }
         return String(decoding: d, as: UTF8.self).contains(marker)
+    }
+
+    /// Connected by an older Hush, so some hooks are missing.
+    static func outdated(_ a: AgentKind) -> Bool {
+        guard connected(a), let d = try? Data(contentsOf: file(a)), let root = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return false }
+        let hooks = root["hooks"] as? [String: Any] ?? [:]
+        return entries(a).contains { event, _ in !((hooks[event] as? [Any])?.contains(where: isOurs) ?? false) }
     }
 
     static func set(_ a: AgentKind, on: Bool) throws {

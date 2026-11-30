@@ -44,16 +44,24 @@ struct IslandView: View {
 
     private var focus: SessionState? { store.sessions.first { $0.id == model.selected } ?? store.focus }
     private var open: Bool {
-        guard let f = focus else { return false }
-        return model.hovering || (f.ask != nil && f.ask?.id == store.fresh) || store.sessions.contains { $0.ask != nil && $0.ask?.kind != .reply }
+        guard focus != nil else { return false }
+        // Notch-sized until you hover; only a real question may open it.
+        return model.hovering || (prefs.pop && store.sessions.contains { $0.ask != nil && $0.ask?.kind != .reply })
     }
-    private let shoulder: CGFloat = 7
+    private let shoulder: CGFloat = 5
+    private let wing: CGFloat = 32
+    private func act(_ f: SessionState) -> Doing { f.phase == .asking ? .asking : f.phase == .done ? .done : f.doing ?? .thinking }
+    private func actColor(_ f: SessionState) -> Color { f.phase == .asking ? Look.amber : f.phase == .done ? Look.sage : Look.ink.opacity(0.9) }
     private func key(_ f: SessionState) -> String { "\(f.id)@\(f.started)" }
     private var live: Bool {
         guard let f = focus, !open else { return false }
         return prefs.stay && f.phase == .working && !model.tucked.contains(key(f))
     }
-    private var corner: CGFloat { open ? 30 : live ? 22 : 11 }
+    private var peek: Store.Peek? {
+        guard let f = focus, !open, !live, f.phase == .working, let p = store.peek, p.session == f.id else { return nil }
+        return p
+    }
+    private var corner: CGFloat { open ? 30 : live || peek != nil ? 20 : 11 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -67,6 +75,7 @@ struct IslandView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(still ? .easeOut(duration: 0.15) : .spring(response: 0.42, dampingFraction: 0.82), value: open)
         .animation(still ? .easeOut(duration: 0.15) : .spring(response: 0.42, dampingFraction: 0.84), value: live)
+        .animation(still ? .easeOut(duration: 0.15) : .spring(response: 0.38, dampingFraction: 0.86), value: peek != nil)
         .animation(still ? nil : .spring(response: 0.4, dampingFraction: 0.85), value: store.sessions)
         .environment(\.colorScheme, .dark)
         .environment(\.hushResting, model.resting)
@@ -76,12 +85,16 @@ struct IslandView: View {
         if let f = focus {
             VStack(spacing: 0) {
                 wings(f)
+                if let p = peek {
+                    CodeGlimpse(snippet: p.snippet, tint: f.agent.tint, rows: 5, bare: true).id(p.snippet)
+                        .padding(.horizontal, 18).padding(.top, 2).padding(.bottom, 13).transition(.opacity)
+                }
                 if live { liveStrip(f).transition(.opacity.combined(with: .offset(y: -6))) }
                 if open {
                     card(f).transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .top)).combined(with: .offset(y: -6)))
                 }
             }
-            .frame(width: open ? 420 : live ? 350 : model.notch.width + 2 * 46 + 2 * shoulder)
+            .frame(width: open ? 420 : live ? 350 : peek != nil ? 340 : model.notch.width + 2 * wing + 2 * shoulder)
         } else {
             // Nothing running: the critter simply naps beside the notch.
             HStack(spacing: 0) {
@@ -90,7 +103,7 @@ struct IslandView: View {
                 Color.clear.frame(maxWidth: .infinity)
             }
             .padding(.horizontal, shoulder)
-            .frame(width: model.notch.width + 2 * 34 + 2 * shoulder, height: model.notch.height)
+            .frame(width: model.notch.width + 2 * wing + 2 * shoulder, height: model.notch.height)
         }
     }
 
@@ -112,7 +125,7 @@ struct IslandView: View {
     /// Black where it meets the real notch, then the colour melts in.
     private var backdrop: some View {
         GeometryReader { g in
-            let tint = open || live ? prefs.backdrop.color(focus?.avatar) : .black
+            let tint = open || live || peek != nil ? prefs.backdrop.color(focus?.avatar) : .black
             let top = min(1, model.notch.height / max(g.size.height, 1))
             NotchShape(shoulder: shoulder, corner: corner)
                 .fill(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: top * 0.9),
@@ -121,17 +134,26 @@ struct IslandView: View {
         .animation(.easeInOut(duration: 0.3), value: prefs.backdrop)
     }
 
+    /// The tool's icon while it's using one, otherwise the little scene.
+    @ViewBuilder private func scene(_ f: SessionState, _ size: CGFloat) -> some View {
+        if f.phase == .working, let t = f.tool { ToolIcon(mark: t, size: size + 2).transition(.scale.combined(with: .opacity)) }
+        else { Prop(doing: act(f), color: actColor(f), size: size - 2).transition(.opacity) }
+    }
+
     private func wings(_ f: SessionState) -> some View {
         HStack(spacing: 0) {
+            let others = store.sessions.filter { $0.id != f.id }
             HStack(spacing: 7) {
-                Button { withAnimation(.snappy) { model.choosing = model.choosing == f.id ? nil : f.id } } label: {
-                    Spark(agent: f.agent, avatar: f.avatar, phase: f.phase, size: 16).contentShape(Rectangle())
-                }.buttonStyle(.plain).help("Choose a character")
-                let others = store.sessions.filter { $0.id != f.id }
-                if live { ForEach(others.prefix(2)) { Spark(agent: $0.agent, avatar: $0.avatar, phase: $0.phase, size: 10) } }
-                else if !open, !others.isEmpty {
-                    VStack(spacing: 3) { ForEach(others.prefix(3)) { s in Circle().fill(s.phase == .asking ? Look.amber : (s.avatar ?? .standard(s.agent)).color).frame(width: 4, height: 4) } }
+                VStack(spacing: 2.5) {
+                    Button { withAnimation(.snappy) { model.choosing = model.choosing == f.id ? nil : f.id } } label: {
+                        Spark(agent: f.agent, avatar: f.avatar, phase: f.phase, size: open || live ? 16 : 13, doing: f.doing).contentShape(Rectangle())
+                    }.buttonStyle(.plain).help("Choose a character")
+                    if !open, !live, !others.isEmpty {
+                        HStack(spacing: 2.5) { ForEach(others.prefix(4)) { s in Circle().fill(s.phase == .asking ? Look.amber : (s.avatar ?? .standard(s.agent)).color).frame(width: 3, height: 3) } }
+                    }
                 }
+                if open || live { scene(f, 13).padding(.leading, 3) }
+                if live { ForEach(others.prefix(1)) { Spark(agent: $0.agent, avatar: $0.avatar, phase: $0.phase, size: 10) } }
             }
             .frame(maxWidth: .infinity, alignment: open || live ? .leading : .center)
             .padding(.leading, open || live ? 22 : shoulder)
@@ -147,9 +169,8 @@ struct IslandView: View {
                     Button(action: openSettings) { Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold)).foregroundStyle(Look.soft).frame(width: 24, height: 20).contentShape(Rectangle()) }
                         .buttonStyle(.plain).accessibilityLabel("Settings")
                 }
-                if f.phase == .asking { Circle().fill(Look.amber).frame(width: 6, height: 6) }
-                else if open || live { Text(elapsed(f)).font(Look.font(11)).foregroundStyle(Look.soft).monospacedDigit() }
-                else { Beads(beads: f.beads, agent: f.agent, live: f.phase == .working, max: 3) }
+                if open || live { Text(elapsed(f)).font(Look.font(11)).foregroundStyle(Look.soft).monospacedDigit() }
+                else { scene(f, 14) }
             }
             .frame(maxWidth: .infinity, alignment: open || live ? .trailing : .center)
             .padding(.trailing, open || live ? 24 : shoulder)
@@ -193,30 +214,69 @@ struct IslandView: View {
     }
 }
 
-/// A few lines of what's being written, softly coloured.
+/// The real lines as they land, typed out fast, then left still.
 struct CodeGlimpse: View {
     var snippet: Snippet
     var tint: Color
+    var rows = 5
+    var bare = false
+    @State private var began = Date()
+    @State private var finished = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.hushResting) private var resting
+    private var total: Int { snippet.lines.reduce(0) { $0 + $1.text.count + 1 } }
+    private var seconds: Double { min(2.4, max(0.5, Double(total) / 190)) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            if !snippet.name.isEmpty {
-                HStack(spacing: 6) {
-                    Text(snippet.name).foregroundStyle(Look.soft).lineLimit(1).truncationMode(.middle)
-                    Spacer(minLength: 4)
-                    if snippet.added > 0 { Text("+\(snippet.added)").foregroundStyle(Look.sage) }
-                    if snippet.removed > 0 { Text("−\(snippet.removed)").foregroundStyle(Color(red: 1, green: 0.6, blue: 0.58)) }
-                }.font(Look.font(11))
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(Array(snippet.lines.enumerated()), id: \.offset) { _, l in
-                    Text(paint(l)).font(.system(size: 11, design: .monospaced)).lineLimit(1)
-                }
+            HStack(spacing: 6) {
+                Text(snippet.name).foregroundStyle(Look.soft).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 4)
+                if snippet.added > 0 { Text("+\(snippet.added)").foregroundStyle(Look.sage) }
+                if snippet.removed > 0 { Text("−\(snippet.removed)").foregroundStyle(Self.rose) }
+            }.font(Look.font(11))
+            Group {
+                if finished || reduceMotion || resting { lines(total) }
+                else { TimelineView(.periodic(from: began, by: 1 / 15)) { t in lines(Int(Double(total) * t.date.timeIntervalSince(began) / seconds)) } }
             }
         }
-        .padding(.horizontal, 11).padding(.vertical, 9)
+        .padding(.horizontal, bare ? 0 : 11).padding(.vertical, bare ? 0 : 9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)))
-        .id(snippet).transition(.opacity)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(bare ? 0 : 0.06)))
+        .task(id: snippet) {
+            began = .now; finished = false
+            try? await Task.sleep(for: .seconds(seconds + 0.1))
+            if !Task.isCancelled { finished = true }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel("Code in \(snippet.name)")
+    }
+    private static let rose = Color(red: 1, green: 0.6, blue: 0.58)
+
+    private func lines(_ typed: Int) -> some View {
+        var left = max(1, typed)
+        var shown: [(Int, CodeLine, Bool)] = []
+        for (i, l) in snippet.lines.enumerated() where left > 0 {
+            shown.append((i, CodeLine(text: String(l.text.prefix(left)), kind: l.kind), left <= l.text.count))
+            left -= l.text.count + 1
+        }
+        let fixed = min(rows, snippet.lines.count)
+        let visible = Array(shown.suffix(rows))
+        return VStack(alignment: .leading, spacing: 2) {
+            ForEach(0..<fixed, id: \.self) { n in
+                HStack(spacing: 6) {
+                    if n < visible.count {
+                        let (_, l, typing) = visible[n]
+                        Text(l.kind == .add ? "+" : l.kind == .remove ? "−" : l.kind == .command ? "$" : " ")
+                            .foregroundStyle(l.kind == .add ? Look.sage : l.kind == .remove ? Self.rose : tint)
+                        (Text(l.kind == .add || l.kind == .command ? paint(l.text) : AttributedString(l.text)) + Text(typing ? "▍" : "").foregroundColor(tint))
+                            .foregroundStyle(l.kind == .remove ? Self.rose.opacity(0.75) : Look.soft)
+                            .strikethrough(l.kind == .remove, color: Self.rose.opacity(0.5))
+                    } else { Text(" ") }
+                    Spacer(minLength: 0)
+                }
+                .font(.system(size: 11, design: .monospaced)).lineLimit(1)
+            }
+        }
     }
     private func paint(_ l: String) -> AttributedString {
         var a = AttributedString(l)
@@ -231,7 +291,6 @@ struct CodeGlimpse: View {
         tone("\\b\\d+(\\.\\d+)?\\b", Look.amber)
         tone("\"[^\"]*\"?|'[^']*'|`[^`]*`?", Look.sage)
         tone("^\\s*(//|#(?!\\w)|\\*).*|\\s//\\s.*", Look.soft)
-        tone("^\\$", tint)
         return a
     }
 }

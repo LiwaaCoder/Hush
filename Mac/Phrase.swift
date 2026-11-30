@@ -173,7 +173,7 @@ enum Phrase {
             name = files.first.map { ($0 as NSString).lastPathComponent } ?? "patch"
         case "Bash", "shell", "exec_command", "unified_exec", "local_shell":
             let c = command(input).components(separatedBy: "\n").first ?? ""
-            return c.isEmpty || secret(c) ? nil : Snippet(name: "", lines: ["$ " + clipCode(c)], added: 0, removed: 0)
+            return c.isEmpty || secret(c) ? nil : Snippet(name: "Terminal", lines: [CodeLine(text: clipCode(c), kind: .command)], added: 0, removed: 0)
         default: return nil
         }
         if let p = path(input) {
@@ -181,13 +181,25 @@ enum Phrase {
             name = (p as NSString).lastPathComponent
         }
         let before = Set(old.components(separatedBy: "\n")), after = Set(new.components(separatedBy: "\n"))
-        let all = new.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        let fresh = all.filter { !before.contains($0) }
-        let shown = (fresh.isEmpty ? all : fresh).filter { !secret($0) }.prefix(4).map { $0.replacingOccurrences(of: "\t", with: "  ") }
-        guard !shown.isEmpty else { return nil }
-        let indent = shown.map { $0.prefix { $0 == " " }.count }.min() ?? 0
-        let removed = old.isEmpty ? 0 : old.components(separatedBy: "\n").filter { !after.contains($0) }.count
-        return Snippet(name: name, lines: shown.map { clipCode(String($0.dropFirst(indent))) }, added: fresh.count, removed: removed)
+        func real(_ l: String) -> Bool { !l.trimmingCharacters(in: .whitespaces).isEmpty }
+        let fresh = new.components(separatedBy: "\n").filter { real($0) && !before.contains($0) }
+        let gone = old.isEmpty ? [] : old.components(separatedBy: "\n").filter { real($0) && !after.contains($0) }
+        func tidy(_ l: [String], _ n: Int) -> [String] { l.filter { !secret($0) }.prefix(n).map { visible($0.replacingOccurrences(of: "\t", with: "  ")) } }
+        let adds = tidy(fresh, 24), cuts = tidy(gone, 2)
+        guard !adds.isEmpty || !cuts.isEmpty else { return nil }
+        let indent = (adds + cuts).map { $0.prefix { $0 == " " }.count }.min() ?? 0
+        func line(_ t: String, _ k: CodeLine.Kind) -> CodeLine { CodeLine(text: clipCode(String(t.dropFirst(indent))), kind: k) }
+        return Snippet(name: name, lines: cuts.map { line($0, .remove) } + adds.map { line($0, .add) }, added: fresh.count, removed: gone.count)
+    }
+
+    /// The end of what a command really printed.
+    static func output(_ response: Any?, command c: String) -> [CodeLine] {
+        guard !secret(c), !matches(c, "\\b(env|printenv|set|export|security|cat|less|head|tail|bat)\\b.*(\\.env|secret|credential|\\.pem|\\.p8|\\.ssh|key)|^\\s*(env|printenv)\\b") else { return [] }
+        var text = response as? String ?? ""
+        if let r = response as? Dict { text = [r["stdout"], r["stderr"], r["output"]].compactMap { $0 as? String }.filter { !$0.isEmpty }.joined(separator: "\n") }
+        let plainText = text.suffix(6000).replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)
+        return plainText.components(separatedBy: CharacterSet(charactersIn: "\n\r")).map { $0.replacingOccurrences(of: "\t", with: "  ") }
+            .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty && !secret($0) }.suffix(8).map { CodeLine(text: clipCode(visible($0)), kind: .output) }
     }
     static func clipCode(_ s: String) -> String { s.count > 52 ? String(s.prefix(51)) + "…" : s }
     /// Anything that smells like a credential stays off the screen.

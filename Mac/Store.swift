@@ -19,6 +19,18 @@ import SwiftUI
         front = id; frontSince = .now
     }
 
+    /// Fresh code worth a quick look: shows briefly under the notch, then tucks away.
+    struct Peek: Equatable { var session: String; var snippet: Snippet; var id: Int }
+    @Published private(set) var peek: Peek?
+    private var peeks = 0
+    private func show(_ s: Snippet, _ id: String) {
+        guard Prefs.shared.code, Prefs.shared.peek else { return }
+        peeks += 1
+        let n = peeks
+        peek = Peek(session: id, snippet: s, id: n)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4.5) { [weak self] in if self?.peek?.id == n { self?.peek = nil } }
+    }
+
     private struct Waiting {
         var ask: Ask
         var session: String
@@ -54,6 +66,9 @@ import SwiftUI
     func handle(_ call: HookCall) {
         let p = call.payload
         guard let sid = p["session_id"] as? String else { call.responder?.release(); return }
+        #if DEBUG
+        if let only = ProcessInfo.processInfo.environment["HUSH_ONLY"], !sid.hasPrefix(only) { call.responder?.release(); return }
+        #endif
         let id = "\(call.agent.rawValue):\(sid)"
         let cwd = p["cwd"] as? String ?? ""
         let event = p["hook_event_name"] as? String ?? ""
@@ -78,13 +93,25 @@ import SwiftUI
             let (bead, line) = Phrase.activity(tool: tool, input: input)
             if base[id]?.phase == .done { release(session: id) }
             base[id]?.phase = .working
-            base[id]?.line = line
+            let mark = Tools.mark(tool: tool, input: input)
+            base[id]?.tool = mark
+            base[id]?.line = mark.flatMap { Tools.line(tool, $0) } ?? line
+            doing(id, Self.doing(bead, line))
             active(id)
             if let f = Phrase.path(input), bead == .shape || bead == .look { base[id]?.page = Phrase.clip(((f as NSString).lastPathComponent as NSString).deletingPathExtension, 22) }
-            if let s = Phrase.snippet(tool: tool, input: input, cwd: cwd) { base[id]?.snippet = s }
+            if let s = Phrase.snippet(tool: tool, input: input, cwd: cwd) { base[id]?.snippet = s; show(s, id) }
             base[id]?.beads.append(bead)
             if let n = base[id]?.beads.count, n > 12 { base[id]?.beads.removeFirst(n - 12) }
             if bead == .shape, let f = Phrase.path(input) { edited[id, default: []].insert(f); let n = edited[id]!.count; base[id]?.files = n }
+        case "PostToolUse":
+            guard base[id] != nil, let tool = p["tool_name"] as? String else { break }
+            let input = p["tool_input"] as? [String: Any] ?? [:], c = Phrase.command(input)
+            let out = Phrase.output(p["tool_response"], command: c)
+            if var s = Phrase.snippet(tool: tool, input: input, cwd: cwd), !out.isEmpty {
+                s.lines += out
+                base[id]?.snippet = s
+                show(s, id)
+            }
         case "PermissionRequest":
             guard let r = call.responder else { break }
             if base[id] == nil { begin(id, call.agent, cwd, title: project(cwd)) }
@@ -98,11 +125,37 @@ import SwiftUI
         case "Notification":
             if base[id]?.phase == .working { base[id]?.phase = .done; base[id]?.line = "Waiting for you" }
         case "SessionEnd":
-            release(session: id); base[id] = nil; edited[id] = nil; touched[id] = nil; cwds[id] = nil; hosts[id] = nil
+            release(session: id); base[id] = nil; edited[id] = nil; touched[id] = nil; acts[id] = nil; cwds[id] = nil; hosts[id] = nil
         default:
             call.responder?.release()
         }
         publish()
+    }
+
+    private static func doing(_ b: Bead, _ line: String) -> Doing {
+        switch b {
+        case .look: return line == "Planning the steps" ? .thinking : .reading
+        case .shape: return .writing
+        case .run: return line == "Checking it works" ? .testing : .running
+        case .web: return .web
+        case .help: return .helping
+        case .ship: return .shipping
+        }
+    }
+    private var acts: [String: Int] = [:]
+    private func doing(_ id: String, _ d: Doing) {
+        base[id]?.doing = d
+        acts[id, default: 0] += 1
+        // Reading and writing are over in a moment; after that it's thinking about what's next.
+        guard d == .reading || d == .writing else { return }
+        let n = acts[id]
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            guard let self, self.acts[id] == n, self.base[id]?.phase == .working else { return }
+            self.base[id]?.doing = .thinking
+            self.base[id]?.tool = nil
+            self.base[id]?.line = "Thinking"
+            self.publish()
+        }
     }
 
     private func project(_ cwd: String) -> String {
@@ -113,6 +166,8 @@ import SwiftUI
         edited[id] = []
         base[id] = SessionState(id: id, agent: a, project: project(cwd), title: title.isEmpty ? project(cwd) : title, line: "Thinking",
                                 phase: .working, beads: [], files: 0, started: Date().timeIntervalSince1970)
+        acts[id, default: 0] += 1
+        base[id]?.doing = .thinking
         let face = avatar(for: id, a), app = hosts[id].flatMap(Self.appName)
         base[id]?.avatar = face
         base[id]?.app = app
@@ -292,6 +347,8 @@ import SwiftUI
                 base[w.session]?.line = "Thinking"
                 base[w.session]?.beads = []
                 base[w.session]?.snippet = nil
+                base[w.session]?.doing = .thinking
+                base[w.session]?.tool = nil
                 base[w.session]?.started = Date().timeIntervalSince1970
             }
         }
