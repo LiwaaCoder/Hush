@@ -58,7 +58,7 @@ struct IslandView: View {
     var body: some View {
         VStack(spacing: 0) {
             content
-                .background(NotchShape(shoulder: shoulder, corner: corner).fill(.black))
+                .background(backdrop)
                 .clipShape(NotchShape(shoulder: shoulder, corner: corner))
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { model.size = $0 }
@@ -107,6 +107,18 @@ struct IslandView: View {
         .padding(.horizontal, 24).padding(.top, 5).padding(.bottom, 15)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+    }
+
+    /// Black where it meets the real notch, then the colour melts in.
+    private var backdrop: some View {
+        GeometryReader { g in
+            let tint = open || live ? prefs.backdrop.color(focus?.avatar) : .black
+            let top = min(1, model.notch.height / max(g.size.height, 1))
+            NotchShape(shoulder: shoulder, corner: corner)
+                .fill(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: top * 0.9),
+                                             .init(color: tint, location: min(1, top + 0.55 * (1 - top))), .init(color: tint, location: 1)], startPoint: .top, endPoint: .bottom))
+        }
+        .animation(.easeInOut(duration: 0.3), value: prefs.backdrop)
     }
 
     private func wings(_ f: SessionState) -> some View {

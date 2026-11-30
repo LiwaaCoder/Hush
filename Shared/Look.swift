@@ -19,6 +19,27 @@ extension EnvironmentValues {
     var hushResting: Bool { get { self[RestingKey.self] } set { self[RestingKey.self] = newValue } }
 }
 
+/// What the island is made of. Always dark enough for the words to stay clear.
+enum Backdrop: String, CaseIterable, Identifiable {
+    case midnight, match, cocoa, plum, ocean, forest, rose, slate
+    var id: String { rawValue }
+    var name: String { self == .match ? "Match the character" : rawValue.capitalized }
+    func color(_ avatar: Avatar?) -> Color {
+        switch self {
+        case .midnight: return .black
+        case .match:
+            let c = [(0.24, 0.12, 0.08), (0.08, 0.17, 0.27), (0.17, 0.13, 0.28), (0.08, 0.20, 0.13), (0.26, 0.11, 0.17), (0.22, 0.17, 0.07)][abs((avatar?.hue ?? 0) % Avatar.hues)]
+            return Color(red: c.0, green: c.1, blue: c.2)
+        case .cocoa: return Color(red: 0.22, green: 0.14, blue: 0.10)
+        case .plum: return Color(red: 0.20, green: 0.11, blue: 0.26)
+        case .ocean: return Color(red: 0.06, green: 0.17, blue: 0.27)
+        case .forest: return Color(red: 0.07, green: 0.19, blue: 0.14)
+        case .rose: return Color(red: 0.26, green: 0.10, blue: 0.16)
+        case .slate: return Color(red: 0.17, green: 0.18, blue: 0.21)
+        }
+    }
+}
+
 /// The little living light. Breathes while working, still when done, amber when it needs you.
 struct Orb: View {
     var agent: AgentKind

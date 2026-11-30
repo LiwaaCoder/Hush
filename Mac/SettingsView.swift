@@ -58,6 +58,22 @@ struct SettingsView: View {
                     }
                 }
             }
+            Section("Background") {
+                HStack(spacing: 12) {
+                    ForEach(Backdrop.allCases) { b in
+                        Button { prefs.backdrop = b } label: {
+                            Group {
+                                if b == .match { Circle().fill(AngularGradient(colors: (0..<Avatar.hues).map(Avatar.tone) + [Avatar.tone(0)], center: .center)) }
+                                else { Circle().fill(LinearGradient(colors: [.black, b.color(nil)], startPoint: .top, endPoint: .center)) }
+                            }
+                            .frame(width: 28, height: 28)
+                            .overlay(Circle().strokeBorder(Color.accentColor.opacity(prefs.backdrop == b ? 1 : 0), lineWidth: 2.5).padding(-4))
+                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.15), lineWidth: 1))
+                        }
+                        .buttonStyle(.plain).help(b.name).accessibilityLabel(b.name).accessibilityAddTraits(prefs.backdrop == b ? .isSelected : [])
+                    }
+                }.padding(.vertical, 4)
+            }
             Section("Feel") {
                 Toggle("Stay open while working", isOn: $prefs.stay)
                 Toggle("Show code as it's written", isOn: $prefs.code)

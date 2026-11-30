@@ -16,6 +16,7 @@ See what your agents are doing, answer them with one click, and carry on.
 - **Speaks gently.** "Shaping checkout view", not a wall of logs. A few lines of the real code as it's written, if you like.
 - **One-click answers.** *Yes, allow. Not yet. Now deploy to backend.* Hush picks up what Claude offers and adds your own quick replies.
 - **Many agents, one glance.** Each gets its own character and colour. Hover to see where it is (`Aurora · VS Code · CheckoutView`), click to look closer, and jump straight to its window.
+- **Your colours.** Pick a background that melts out of the notch, or let it match the character.
 - **On your iPhone too.** Live in the Dynamic Island and on the Lock Screen, with answers right there.
 
 ![Characters](docs/characters.png)

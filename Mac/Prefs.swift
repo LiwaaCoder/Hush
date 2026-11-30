@@ -5,6 +5,7 @@ import SwiftUI
     static let shared = Prefs()
     private let d = UserDefaults.standard
     @Published var replies: [String] { didSet { d.set(replies, forKey: "replies") } }
+    @Published var backdrop: Backdrop { didSet { d.set(backdrop.rawValue, forKey: "backdrop") } }
     @Published var stay: Bool { didSet { d.set(stay, forKey: "stay") } }
     @Published var code: Bool { didSet { d.set(code, forKey: "code") } }
     @Published var sound: Bool { didSet { d.set(sound, forKey: "sound") } }
@@ -16,6 +17,7 @@ import SwiftUI
     @Published var apnsTeam: String { didSet { d.set(apnsTeam, forKey: "apnsTeam") } }
     private init() {
         replies = d.stringArray(forKey: "replies") ?? ["Now deploy to backend", "Run the tests"]
+        backdrop = Backdrop(rawValue: d.string(forKey: "backdrop") ?? "") ?? .midnight
         stay = d.object(forKey: "stay") as? Bool ?? true
         code = d.object(forKey: "code") as? Bool ?? true
         sound = d.object(forKey: "sound") as? Bool ?? true
