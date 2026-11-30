@@ -196,7 +196,7 @@ final class SpriteView: NSView {
         sprite.contentsGravity = .resizeAspect
         sprite.frame = CGRect(x: 0, y: 0, width: size, height: size)
         sprite.contents = image
-        sprite.shadowColor = NSColor.white.cgColor; sprite.shadowOpacity = 0.25; sprite.shadowRadius = size * 0.2; sprite.shadowOffset = .zero
+        sprite.shadowOpacity = 0
         CATransaction.commit()
         sprite.removeAllAnimations()
         guard moving else { return }

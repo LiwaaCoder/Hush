@@ -93,7 +93,10 @@ import SwiftUI
             let (bead, line) = Phrase.activity(tool: tool, input: input)
             if base[id]?.phase == .done { release(session: id) }
             base[id]?.phase = .working
-            let mark = Tools.mark(tool: tool, input: input)
+            var mark = Tools.mark(tool: tool, input: input)
+            if mark == nil, bead == .shape || (bead == .look && Phrase.path(input) != nil) {
+                mark = Tools.editor(host: hosts[id], file: Phrase.path(input), running: Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)))
+            }
             base[id]?.tool = mark
             base[id]?.line = mark.flatMap { Tools.line(tool, $0) } ?? line
             doing(id, Self.doing(bead, line))

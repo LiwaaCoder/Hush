@@ -77,6 +77,12 @@ final class PhraseTests: XCTestCase {
         XCTAssertEqual(Phrase.snippet(tool: "WebFetch", input: ["url": "https://www.apple.com/pay?token=abc"], cwd: "")?.lines.first?.text, "apple.com/pay")
         XCTAssertEqual(Phrase.activity(tool: "WebSearch", input: ["query": "apple pay"]).1, "Looking up apple pay")
     }
+    func testEditor() {
+        XCTAssertEqual(Tools.editor(host: "com.microsoft.VSCode", file: "a.swift", running: ["com.apple.dt.Xcode"]).apps.first, "com.microsoft.VSCode")
+        XCTAssertEqual(Tools.editor(host: "com.apple.Terminal", file: "a.swift", running: ["com.apple.dt.Xcode", "com.microsoft.VSCode"]).apps.first, "com.apple.dt.Xcode")
+        XCTAssertEqual(Tools.editor(host: "com.apple.Terminal", file: "a.ts", running: ["com.apple.dt.Xcode", "com.microsoft.VSCode"]).apps.first, "com.microsoft.VSCode")
+        XCTAssertEqual(Tools.editor(host: "com.apple.Terminal", file: "a.ts", running: []).apps, ["com.apple.Terminal"])
+    }
     func testHooksAreAdditive() {
         let mine: [String: Any] = ["model": "x", "hooks": ["Stop": [["hooks": [["type": "command", "command": "notchi"]]]], "Other": [["hooks": [["command": "z"]]]]]]
         let on = HookSettings.adding(mine, .claude)

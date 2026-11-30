@@ -12,17 +12,27 @@ See what your agents are doing, answer them with one click, and carry on.
 
 ## What it does
 
-- **Lives in the notch.** Barely bigger than the notch itself. A little character acts out what your agent is doing: thinking, reading, writing, running, testing, browsing, shipping. It waves when it needs you and naps when all is quiet.
-- **Shows the tool in hand.** Chrome, Figma, Docker, GitHub or any MCP server appears with its icon, and web searches wear your own browser's.
-- **Speaks gently.** "Shaping checkout view", not a wall of logs. New code types itself out under the notch for a moment, with real terminal output; hover to see more.
-- **One-click answers.** *Yes, allow. Not yet. Now deploy to backend.* Hush picks up what Claude offers and adds your own quick replies.
-- **Many agents, one glance.** Each gets its own character and colour. Hover to see where it is (`Aurora · VS Code · CheckoutView`), click to look closer, and jump straight to its window.
-- **Your colours.** Pick a background that melts out of the notch, or let it match the character.
-- **On your iPhone too.** Live in the Dynamic Island and on the Lock Screen, with answers right there.
+**Small until you need it.** Hush is barely bigger than the notch. Hover and it opens; look away and it tucks back in. Only a real question opens it by itself.
 
-![What each scene looks like](docs/scenes.gif)
+**A character that acts it out.** Thinking, reading, writing, running, testing, browsing, calling helpers, shipping. It waves when it needs you and naps when all is quiet.
+
+![Scenes](docs/scenes.gif)
+
+**Real code, live.** New lines type themselves out under the notch with `+` and `−`, next to the command that ran and what it really printed. Searches appear in a little search bar.
+
+![Live code, terminal and search](docs/live.png)
+
+**The tool in hand.** Your editor while it codes, your browser while it searches, and Chrome, Docker, Figma, GitHub, a database or any MCP server when it uses one, as flat little tiles.
+
+**One-click answers.** *Yes, allow. Not yet. Run the tests.* Hush picks up what your agent offers and adds your own quick replies, or you type your own. Anything serious takes a press and hold.
+
+**Many agents, one glance.** Each gets its own character and colour. Hover to see where it is (`Aurora · VS Code · CheckoutView`), click to look closer, and jump straight to its window.
 
 ![Characters](docs/characters.png)
+
+**Yours.** Choose the character, the background, the sounds, and how much code you want to see.
+
+**On your iPhone too.** Live in the Dynamic Island and on the Lock Screen, with answers right there.
 
 ## Install
 
@@ -35,7 +45,7 @@ cd Hush
 ./scripts/install.sh
 ```
 
-Then switch on **Claude Code** and **Codex** in Hush's settings. Already-open sessions may need a restart. In Codex, type `/hooks` once and trust Hush.
+Then switch on **Claude Code** and **Codex** in Hush's settings. Already-open sessions may need a restart. After updating Hush, open settings and press **Update** if it's shown. In Codex, type `/hooks` once and trust Hush.
 
 No notch? Hush becomes a small pill at the top of the screen.
 
@@ -60,7 +70,7 @@ Both devices need to be on the same Wi-Fi. iOS suspends apps in the background, 
 - **Replies don't overrule your agent.** Claude receives them as hook messages, so it may still ask you to confirm something serious in the terminal.
 - **No accidental taps.** A card that just appeared ignores clicks for half a second.
 - **If Hush isn't running,** your agent just asks in its own window, as always. The × on any card does the same.
-- **Private.** No server, no account, no analytics. Summaries use Apple's on-device model. Code never leaves the Mac; likely credentials are kept out of the code view.
+- **Private.** No server, no account, no analytics. Summaries use Apple's on-device model. Code never leaves the Mac. Likely credentials, `.env` files and web address details are kept out of the code view, though no filter catches everything: turn **Show code** off when sharing your screen.
 - **The iPhone link** is direct and encrypted (TLS with a 256-bit key that only travels in the QR code). Forgetting the phone changes the key.
 - **Your settings are respected.** Hooks are added beside your own, backed up first, and removed cleanly.
 
@@ -68,7 +78,7 @@ Risk rules are helpful, not a sandbox: read before you allow. Anyone holding you
 
 ## Easy on the battery
 
-Measured on an M1 Pro, release build: about **0.1% CPU** while an agent works. The character is played by Core Animation, the mouse is never tracked globally, hooks take about 10 ms, and everything holds still when the screen sleeps or in Low Power Mode.
+Characters, scenes and icons are played by Core Animation, so Hush itself stays near **0% CPU** while an agent works. Code typing uses a few percent for a couple of seconds at a time. The mouse is never tracked globally, hooks take about 10 ms, and everything holds still when the screen sleeps or in Low Power Mode. Measured on an M1 Pro.
 
 ## How it works
 

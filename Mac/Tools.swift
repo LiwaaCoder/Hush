@@ -3,6 +3,19 @@ import Foundation
 /// Which tool is in the agent's hands, so the notch can show its icon.
 /// Decoration only: it's derived from names a server picks for itself, so it's never used on approvals.
 enum Tools {
+    static let editors = ["com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.todesktop.230313mzl4w4u92", "com.exafunction.windsurf", "com.google.antigravity", "dev.zed.Zed", "com.apple.dt.Xcode", "com.sublimetext.4", "com.jetbrains.intellij", "com.jetbrains.WebStorm", "com.jetbrains.pycharm", "com.google.android.studio"]
+
+    /// The editor this work belongs to: the one the agent lives in, else a fitting one that's open, else its terminal.
+    static func editor(host: String?, file: String?, running: Set<String>) -> ToolMark {
+        var apps: [String] = []
+        if let host, editors.contains(host) { apps.append(host) }
+        let ext = ((file ?? "") as NSString).pathExtension.lowercased()
+        let fit = ["swift", "m", "xib", "storyboard", "plist"].contains(ext) ? ["com.apple.dt.Xcode"] + editors : editors.filter { $0 != "com.apple.dt.Xcode" }
+        apps += fit.filter(running.contains)
+        if let host { apps.append(host) }
+        return ToolMark(name: "Editor", symbol: "chevron.left.forwardslash.chevron.right", apps: Array(apps.prefix(3)))
+    }
+
     /// Stands for whichever browser this person uses.
     static let browser = "default-browser"
     private static let known: [(String, String, String, [String])] = [

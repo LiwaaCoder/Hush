@@ -153,7 +153,10 @@ struct IslandView: View {
                         HStack(spacing: 2.5) { ForEach(others.prefix(4)) { s in Circle().fill(s.phase == .asking ? Look.amber : (s.avatar ?? .standard(s.agent)).color).frame(width: 3, height: 3) } }
                     }
                 }
-                if open || live { scene(f, 13).padding(.leading, 3) }
+                if open || live {
+                    scene(f, 14).padding(.leading, 3)
+                    if f.phase == .working, f.tool != nil, act(f) != .web { Prop(doing: act(f), color: actColor(f), size: 11) }
+                }
                 if live { ForEach(others.prefix(1)) { Spark(agent: $0.agent, avatar: $0.avatar, phase: $0.phase, size: 10) } }
             }
             .frame(maxWidth: .infinity, alignment: open || live ? .leading : .center)
