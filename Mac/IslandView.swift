@@ -427,7 +427,9 @@ struct HoldPill: View {
             .onLongPressGesture(minimumDuration: 0.7, perform: go) { down in
                 withAnimation(down ? .linear(duration: 0.7) : .easeOut(duration: 0.2)) { fill = down ? 1 : 0 }
             }
-            .accessibilityAddTraits(.isButton).accessibilityHint("Press and hold").accessibilityAction { go() }
+            .accessibilityAddTraits(.isButton).accessibilityHint("Press and hold")
+            // VoiceOver can't hold, so it may activate directly; nothing else can.
+            .accessibilityAction { if NSWorkspace.shared.isVoiceOverEnabled { go() } }
     }
 }
 
