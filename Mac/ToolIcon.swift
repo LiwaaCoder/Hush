@@ -25,7 +25,9 @@ struct IconSprite: NSViewRepresentable {
         if let c = Self.cache[key] { return c }
         var rect = CGRect(x: 0, y: 0, width: size * 2, height: size * 2)
         var found: NSImage?
-        if let app = mark.apps.lazy.compactMap({ NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }).first {
+        if let app = mark.apps.lazy.compactMap({
+            $0 == Tools.browser ? NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!) : NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0)
+        }).first {
             found = NSWorkspace.shared.icon(forFile: app.path)
         } else if let s = NSImage(systemSymbolName: mark.symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: size * 1.5, weight: .semibold).applying(.init(paletteColors: [.white]))) {

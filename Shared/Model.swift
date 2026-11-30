@@ -48,7 +48,7 @@ struct Avatar: Codable, Hashable {
 
 /// A glimpse of what's being written. Mac only: it never travels to the phone.
 struct CodeLine: Codable, Hashable {
-    enum Kind: String, Codable { case add, remove, command, output }
+    enum Kind: String, Codable { case add, remove, command, output, search }
     var text: String
     var kind: Kind
 }

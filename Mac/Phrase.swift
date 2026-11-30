@@ -44,7 +44,11 @@ enum Phrase {
         case "Read", "Grep", "Glob", "LS", "NotebookRead", "ToolSearch", "LSP": return (.look, "Looking around")
         case "Edit", "Write", "MultiEdit", "NotebookEdit": return (.shape, "Shaping \(path(input).map(fileName) ?? "a file")")
         case "apply_patch": return (.shape, "Shaping the code")
-        case "WebSearch", "WebFetch", "web_search": return (.web, "Reading the web")
+        case "WebSearch", "web_search":
+            let q = input["query"] as? String ?? ""
+            return (.web, q.isEmpty ? "Searching the web" : "Looking up \(clip(plain(q), 34))")
+        case "WebFetch":
+            return (.web, site(input).map { "Reading \($0)" } ?? "Reading a page")
         case "Agent", "Task": return (.help, "Called in a helper")
         case "TodoWrite", "TaskCreate", "TaskUpdate", "update_plan": return (.look, "Planning the steps")
         case "AskUserQuestion", "ExitPlanMode": return (.look, "Has something to ask")
@@ -154,6 +158,12 @@ enum Phrase {
         return String(decoding: d.prefix(4000), as: UTF8.self)
     }
 
+    /// Just the site's name: no query strings, which can carry private things.
+    static func site(_ i: Dict) -> String? {
+        guard let u = i["url"] as? String, let h = URLComponents(string: u)?.host, !h.isEmpty else { return nil }
+        return clip(h.hasPrefix("www.") ? String(h.dropFirst(4)) : h, 30)
+    }
+
     // MARK: Snippets
 
     static func snippet(tool: String, input: Dict, cwd: String) -> Snippet? {
@@ -174,6 +184,13 @@ enum Phrase {
         case "Bash", "shell", "exec_command", "unified_exec", "local_shell":
             let c = command(input).components(separatedBy: "\n").first ?? ""
             return c.isEmpty || secret(c) ? nil : Snippet(name: "Terminal", lines: [CodeLine(text: clipCode(c), kind: .command)], added: 0, removed: 0)
+        case "WebSearch", "web_search":
+            guard let q = input["query"] as? String, !q.isEmpty, !secret(q) else { return nil }
+            return Snippet(name: "Searching", lines: [CodeLine(text: clipCode(visible(q)), kind: .search)], added: 0, removed: 0)
+        case "WebFetch":
+            guard let h = site(input) else { return nil }
+            let page = (input["url"] as? String).flatMap { URLComponents(string: $0)?.path } ?? ""
+            return Snippet(name: "Reading", lines: [CodeLine(text: clipCode(h + (page == "/" ? "" : page)), kind: .search)], added: 0, removed: 0)
         default: return nil
         }
         if let p = path(input) {

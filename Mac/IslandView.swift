@@ -137,6 +137,7 @@ struct IslandView: View {
     /// The tool's icon while it's using one, otherwise the little scene.
     @ViewBuilder private func scene(_ f: SessionState, _ size: CGFloat) -> some View {
         if f.phase == .working, let t = f.tool { ToolIcon(mark: t, size: size + 2).transition(.scale.combined(with: .opacity)) }
+        else if act(f) == .web { Globe(size: size + 3).transition(.scale.combined(with: .opacity)) }
         else { Prop(doing: act(f), color: actColor(f), size: size - 2).transition(.opacity) }
     }
 
@@ -237,7 +238,7 @@ struct CodeGlimpse: View {
             }.font(Look.font(11))
             Group {
                 if finished || reduceMotion || resting { lines(total) }
-                else { TimelineView(.periodic(from: began, by: 1 / 15)) { t in lines(Int(Double(total) * t.date.timeIntervalSince(began) / seconds)) } }
+                else { TimelineView(.periodic(from: began, by: 1 / 12)) { t in lines(Int(Double(total) * t.date.timeIntervalSince(began) / seconds)) } }
             }
         }
         .padding(.horizontal, bare ? 0 : 11).padding(.vertical, bare ? 0 : 9)
@@ -261,10 +262,18 @@ struct CodeGlimpse: View {
         }
         let fixed = min(rows, snippet.lines.count)
         let visible = Array(shown.suffix(rows))
-        return VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: .leading, spacing: snippet.lines.first?.kind == .search ? 0 : 2) {
             ForEach(0..<fixed, id: \.self) { n in
                 HStack(spacing: 6) {
-                    if n < visible.count {
+                    if n < visible.count, visible[n].1.kind == .search {
+                        let (_, l, typing) = visible[n]
+                        HStack(spacing: 7) {
+                            Globe(size: 15)
+                            (Text(l.text) + Text(typing ? "▍" : "").foregroundColor(tint)).font(Look.font(12)).foregroundStyle(Look.ink)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 11).frame(height: 27).background(Capsule().fill(Look.faint))
+                    } else if n < visible.count {
                         let (_, l, typing) = visible[n]
                         Text(l.kind == .add ? "+" : l.kind == .remove ? "−" : l.kind == .command ? "$" : " ")
                             .foregroundStyle(l.kind == .add ? Look.sage : l.kind == .remove ? Self.rose : tint)
@@ -278,19 +287,27 @@ struct CodeGlimpse: View {
             }
         }
     }
+    private static let rules: [(NSRegularExpression, Int)] = [
+        ("\\b(func|function|let|var|const|return|if|else|for|while|import|from|export|default|class|struct|enum|def|async|await|try|guard|switch|case|new|public|private|static|some|type|interface|in|true|false|nil|null|None)\\b", 0),
+        ("\\b\\d+(\\.\\d+)?\\b", 1),
+        ("\"[^\"]*\"?|'[^']*'|`[^`]*`?", 2),
+        ("^\\s*(//|#(?!\\w)|\\*).*|\\s//\\s.*", 3),
+    ].compactMap { p, n in (try? NSRegularExpression(pattern: p)).map { ($0, n) } }
+    @MainActor private static var painted: [String: AttributedString] = [:]
+
     private func paint(_ l: String) -> AttributedString {
+        let key = "\(tint.hashValue)" + l
+        if let a = Self.painted[key] { return a }
         var a = AttributedString(l)
         a.foregroundColor = Color.white.opacity(0.74)
-        func tone(_ re: String, _ c: Color) {
-            guard let r = try? NSRegularExpression(pattern: re) else { return }
-            for m in r.matches(in: l, range: NSRange(l.startIndex..., in: l)) {
-                if let s = Range(m.range, in: l), let x = Range(s, in: a) { a[x].foregroundColor = c }
+        let tones = [tint, Look.amber, Look.sage, Look.soft]
+        for (re, n) in Self.rules {
+            for m in re.matches(in: l, range: NSRange(l.startIndex..., in: l)) {
+                if let s = Range(m.range, in: l), let x = Range(s, in: a) { a[x].foregroundColor = tones[n] }
             }
         }
-        tone("\\b(func|function|let|var|const|return|if|else|for|while|import|from|export|default|class|struct|enum|def|async|await|try|guard|switch|case|new|public|private|static|some|type|interface|in|true|false|nil|null|None)\\b", tint)
-        tone("\\b\\d+(\\.\\d+)?\\b", Look.amber)
-        tone("\"[^\"]*\"?|'[^']*'|`[^`]*`?", Look.sage)
-        tone("^\\s*(//|#(?!\\w)|\\*).*|\\s//\\s.*", Look.soft)
+        if Self.painted.count > 300 { Self.painted.removeAll() }
+        Self.painted[key] = a
         return a
     }
 }

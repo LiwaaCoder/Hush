@@ -3,6 +3,8 @@ import Foundation
 /// Which tool is in the agent's hands, so the notch can show its icon.
 /// Decoration only: it's derived from names a server picks for itself, so it's never used on approvals.
 enum Tools {
+    /// Stands for whichever browser this person uses.
+    static let browser = "default-browser"
     private static let known: [(String, String, String, [String])] = [
         ("chrome", "Chrome", "globe", ["com.google.Chrome"]),
         ("playwright|puppeteer|browser", "Browser", "safari", ["com.apple.Safari"]),
@@ -39,6 +41,7 @@ enum Tools {
             return ToolMark(name: Phrase.cap(name.isEmpty ? "A tool" : name), symbol: "puzzlepiece.extension.fill", apps: [])
         }
         switch tool {
+        case "WebSearch", "WebFetch", "web_search": return ToolMark(name: "Web", symbol: "globe", apps: [browser])
         case "Skill": return ToolMark(name: "Skill", symbol: "sparkles", apps: [])
         case "Artifact": return ToolMark(name: "Artifact", symbol: "doc.richtext.fill", apps: [])
         case "Bash", "shell", "exec_command", "unified_exec", "local_shell":
