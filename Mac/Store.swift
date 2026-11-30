@@ -207,9 +207,15 @@ import SwiftUI
         }
         guard let r = call.responder else { return }
         if call.mode == "hold", !Prefs.shared.codexHold { r.release(); return }
-        let labels = Phrase.replies(suggested: Phrase.suggestions(msg), saved: Prefs.shared.replies)
+        let here = cwds[id] ?? "", canDeploy = Phrase.deployable(here)
+        let labels = Phrase.replies(suggested: Phrase.suggestions(msg), saved: Prefs.shared.replies.filter { canDeploy || !Phrase.deploys($0) })
+        let place = project(here)
         let ask = Ask(id: nextID(), kind: .reply, title: base[id]?.line ?? "Done", choices:
-            labels.enumerated().map { .init(id: "r\($0.offset)", label: $0.element, weight: .plain) })
+            labels.enumerated().map { i, l in
+                // Anything weighty names its project, so it can't land in the wrong one.
+                let heavy = Phrase.weighty(l) && l != "Not yet"
+                return Choice(id: "r\(i)", label: heavy ? "\(l) · \(place)" : l, weight: .plain, hold: heavy ? true : nil)
+            })
         add(Waiting(ask: ask, session: id, agent: call.agent, responder: r, waking: call.mode == "reply"))
         if call.mode == "hold" {
             // Codex can't be woken later, so it waits a short moment for a reply.
@@ -275,7 +281,7 @@ import SwiftUI
         case .reply:
             let say = typed.isEmpty ? labels[0] : typed
             if w.waking {
-                ok = w.responder.answer(err: "The user just replied to your last message from Hush, their own notch companion app. Their reply: \"\(say)\". Treat it as their next message and carry on.", code: 2)
+                ok = w.responder.answer(err: "A reply was chosen in Hush, the user's notch companion app, for the project at \(cwds[w.session] ?? "this folder"): \"\(say)\". If acting on it would be hard to undo, or it doesn't fit this project, check with the user first.", code: 2)
             } else {
                 let d = try? JSONSerialization.data(withJSONObject: ["decision": "block", "reason": say])
                 ok = w.responder.answer(out: String(decoding: d ?? Data(), as: UTF8.self))

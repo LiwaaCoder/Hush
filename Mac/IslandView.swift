@@ -372,7 +372,8 @@ struct ReplyRow: View {
         VStack(alignment: .leading, spacing: 10) {
             Flow(spacing: 8) {
                 ForEach(Array(ask.choices.enumerated()), id: \.element.id) { i, c in
-                    Pill(label: c.label, weight: i == 0 ? .primary : .plain, tint: agent.tint) { store.answer(ask.id, choices: [c.id]) }
+                    if c.hold == true { HoldPill(label: c.label) { store.answer(ask.id, choices: [c.id]) }.help("Press and hold") }
+                    else { Pill(label: c.label, weight: i == 0 ? .primary : .plain, tint: agent.tint) { store.answer(ask.id, choices: [c.id]) } }
                 }
             }
             if model.hovering || focused {
@@ -426,7 +427,7 @@ struct HoldPill: View {
             .onLongPressGesture(minimumDuration: 0.7, perform: go) { down in
                 withAnimation(down ? .linear(duration: 0.7) : .easeOut(duration: 0.2)) { fill = down ? 1 : 0 }
             }
-            .accessibilityAddTraits(.isButton).accessibilityAction { go() }
+            .accessibilityAddTraits(.isButton).accessibilityHint("Press and hold").accessibilityAction { go() }
     }
 }
 

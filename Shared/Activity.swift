@@ -40,7 +40,7 @@ struct LiveState: Codable, Hashable {
         askID = s.ask?.id; askTitle = s.ask?.title
         // Anything not plainly safe is opened in the app, where the details are visible.
         let easy = s.ask.map { $0.risk == .calm && !$0.multi && !($0.kind == .question && $0.choices.count > 3) } ?? false
-        buttons = easy ? Array((s.ask?.choices ?? []).filter { $0.id != "always" }.prefix(3)) : []
-        more = s.ask != nil && !easy
+        buttons = easy ? Array((s.ask?.choices ?? []).filter { $0.id != "always" && $0.hold != true }.prefix(3)) : []
+        more = s.ask.map { !easy || $0.choices.contains { $0.hold == true } } ?? false
     }
 }

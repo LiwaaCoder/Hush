@@ -14,6 +14,8 @@ struct Choice: Codable, Hashable, Identifiable {
     var id: String
     var label: String
     var weight: Weight = .plain
+    /// Hard to undo: needs a press and hold, and never appears as an Island button.
+    var hold: Bool? = nil
 }
 
 struct Ask: Codable, Hashable, Identifiable {

@@ -99,9 +99,9 @@ struct SessionPage: View {
     @ViewBuilder private func answers(_ a: Ask) -> some View {
         VStack(spacing: 10) {
             ForEach(Array(a.choices.enumerated()), id: \.element.id) { i, c in
-                let hold = a.risk == .risky && c.id == "allow"
+                let hold = c.hold == true || (a.risk == .risky && c.id == "allow")
                 let strong = a.multi ? picked.contains(c.id) : hold || c.weight == .primary || (a.kind == .reply && i == 0)
-                let label = Text(hold ? "Hold to allow" : c.label).font(Look.font(18, .semibold)).lineLimit(2)
+                let label = Text(!hold ? c.label : c.hold == true ? "Hold: \(c.label)" : "Hold to allow").font(Look.font(18, .semibold)).lineLimit(2)
                     .foregroundStyle(strong ? .black.opacity(0.85) : Look.ink)
                     .frame(maxWidth: .infinity, minHeight: 56).padding(.horizontal, 12)
                     .background(RoundedRectangle(cornerRadius: 28).fill(strong ? (hold ? Look.amber : session.agent.tint) : Look.faint))

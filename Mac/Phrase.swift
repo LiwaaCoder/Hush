@@ -234,5 +234,21 @@ enum Phrase {
         }
         return ["Yes, \(clip(act, 28))", "Not yet"]
     }
+    /// Replies that set something in motion which is hard to take back.
+    static func weighty(_ s: String) -> Bool {
+        matches(s, "\\b(deploy|publish|release|ship|launch|go live|push|merge|delete|remove|erase|wipe|drop|reset|overwrite|migrate|rollback|roll back|submit|send|pay|production|prod)")
+    }
+    static func deploys(_ s: String) -> Bool { matches(s, "\\b(deploy|go live|production|prod)\\b") }
+
+    /// Does this project have anything that could be deployed?
+    static func deployable(_ cwd: String) -> Bool {
+        guard !cwd.isEmpty, cwd != NSHomeDirectory(), cwd != "/" else { return false }
+        let fm = FileManager.default
+        let signs = ["vercel.json", ".vercel", "netlify.toml", "fly.toml", "wrangler.toml", "wrangler.jsonc", "firebase.json", "railway.json", "railway.toml", "render.yaml", "Procfile", "app.yaml", "serverless.yml", "supabase", "Dockerfile", "docker-compose.yml", "compose.yaml", "deploy.sh", "scripts/deploy.sh", "main.tf", "k8s"]
+        if signs.contains(where: { fm.fileExists(atPath: cwd + "/" + $0) }) { return true }
+        if let p = try? String(contentsOfFile: cwd + "/package.json", encoding: .utf8), matches(p, "\"deploy[^\"]*\"\\s*:") { return true }
+        if let m = try? String(contentsOfFile: cwd + "/Makefile", encoding: .utf8), matches(m, "(?m)^deploy\\S*:") { return true }
+        return ((try? fm.contentsOfDirectory(atPath: cwd + "/.github/workflows")) ?? []).contains { matches($0, "deploy|release") }
+    }
     static func cap(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 }

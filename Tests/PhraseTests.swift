@@ -48,6 +48,17 @@ final class PhraseTests: XCTestCase {
         XCTAssertNil(Phrase.snippet(tool: "Bash", input: ["command": "curl -H 'Authorization: Bearer abcdefghijk'"], cwd: "/p"))
         XCTAssertEqual(Phrase.snippet(tool: "apply_patch", input: ["command": "*** Begin Patch\n*** Update File: src/x.py\n-old\n+new\n*** End Patch"], cwd: "/p")?.name, "x.py")
     }
+    func testWeightyReplies() {
+        for r in ["Now deploy to backend", "Yes, push to main", "Publish it", "Delete the old table", "Ship it", "Merge the PR"] { XCTAssertTrue(Phrase.weighty(r), r) }
+        for r in ["Run the tests", "Yes, go ahead", "Not yet", "Keep the old one", "Explain the shipping page"] { XCTAssertEqual(Phrase.weighty(r), r == "Explain the shipping page", r) }
+    }
+    func testDeployable() throws {
+        let d = NSTemporaryDirectory() + UUID().uuidString
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        XCTAssertFalse(Phrase.deployable(d)); XCTAssertFalse(Phrase.deployable(NSHomeDirectory()))
+        try "{\"scripts\":{\"deploy:api\":\"x\"}}".write(toFile: d + "/package.json", atomically: true, encoding: .utf8)
+        XCTAssertTrue(Phrase.deployable(d))
+    }
     func testHooksAreAdditive() {
         let mine: [String: Any] = ["model": "x", "hooks": ["Stop": [["hooks": [["type": "command", "command": "notchi"]]]], "Other": [["hooks": [["command": "z"]]]]]]
         let on = HookSettings.adding(mine, .claude)

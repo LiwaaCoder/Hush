@@ -55,7 +55,8 @@ Both devices need to be on the same Wi-Fi. iOS suspends apps in the background, 
 
 - **Labels can't be faked.** Approval titles come from fixed rules, never from the agent's own words.
 - **You see what you approve.** Anything not plainly safe shows the exact command, with hidden characters revealed.
-- **Deploy, delete and overwrite need a press and hold.** They never get a keyboard shortcut or an Island button.
+- **Deploy, delete and overwrite need a press and hold,** for approvals and quick replies alike. They name their project, never get a keyboard shortcut or an Island button, and saved deploy replies only appear where there's something to deploy.
+- **Replies don't overrule your agent.** Claude receives them as hook messages, so it may still ask you to confirm something serious in the terminal.
 - **No accidental taps.** A card that just appeared ignores clicks for half a second.
 - **If Hush isn't running,** your agent just asks in its own window, as always. The × on any card does the same.
 - **Private.** No server, no account, no analytics. Summaries use Apple's on-device model. Code never leaves the Mac; likely credentials are kept out of the code view.
