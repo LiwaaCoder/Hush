@@ -196,7 +196,9 @@ final class SpriteView: NSView {
 #endif
 
 extension Avatar {
-    static func standard(_ a: AgentKind) -> Avatar { a == .claude ? .init(character: .critter, hue: 0) : .init(character: .prompt, hue: 1) }
+    static func standard(_ a: AgentKind) -> Avatar { a == .claude ? .init(character: home, hue: 0) : .init(character: .prompt, hue: 1) }
+    /// Who greets you by default. Change it in settings.
+    static var home: Character_ { UserDefaults.standard.string(forKey: "home").flatMap(Character_.init) ?? .cat }
     static func tone(_ hue: Int) -> Color {
         [Color(red: 0.87, green: 0.48, blue: 0.35), Color(red: 0.56, green: 0.80, blue: 1), Color(red: 0.72, green: 0.62, blue: 1),
          Color(red: 0.55, green: 0.84, blue: 0.62), Color(red: 1, green: 0.62, blue: 0.75), Color(red: 0.98, green: 0.82, blue: 0.45)][abs(hue % hues)]

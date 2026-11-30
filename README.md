@@ -38,8 +38,6 @@ No notch? Hush becomes a small pill at the top of the screen.
 
 ## iPhone
 
-![Hush on iPhone](docs/iphone.png)
-
 1. Create `Local.xcconfig` with your own team:
    ```
    DEVELOPMENT_TEAM = YOURTEAMID
@@ -78,6 +76,10 @@ Claude Code / Codex → hush-hook → Hush (notch) ⇄ iPhone
 ```
 
 Run the tests with `xcodegen && xcodebuild test -project Hush.xcodeproj -scheme HushTests -destination 'platform=macOS'`.
+
+## Status
+
+Early. Claude Code is tested with real sessions. Codex and the iPhone app have been tested with simulated events and the iOS Simulator; reports from real use are very welcome.
 
 ## Contributing
 

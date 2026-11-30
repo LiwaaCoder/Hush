@@ -58,6 +58,17 @@ struct SettingsView: View {
                     }
                 }
             }
+            Section("Character") {
+                HStack(spacing: 6) {
+                    ForEach(Character_.allCases.filter { $0 != .prompt }) { c in
+                        Button { prefs.home = c } label: {
+                            Spark(agent: .claude, avatar: Avatar(character: c, hue: 0), phase: .done, size: 20, animated: false)
+                                .frame(width: 54, height: 40)
+                                .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(prefs.home == c ? 0.14 : 0.04)))
+                        }.buttonStyle(.plain).accessibilityLabel(c.rawValue).accessibilityAddTraits(prefs.home == c ? .isSelected : [])
+                    }
+                }
+            }
             Section("Background") {
                 HStack(spacing: 12) {
                     ForEach(Backdrop.allCases) { b in

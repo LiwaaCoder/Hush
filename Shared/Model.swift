@@ -29,7 +29,7 @@ struct Ask: Codable, Hashable, Identifiable {
 }
 
 enum Character_: String, Codable, Hashable, CaseIterable, Identifiable {
-    case critter, cat, ghost, robot, frog, duck, prompt
+    case cat, ghost, robot, frog, duck, critter, prompt
     var id: String { rawValue }
 }
 struct Avatar: Codable, Hashable {
